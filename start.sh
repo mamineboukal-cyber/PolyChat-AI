@@ -92,8 +92,8 @@ docker compose up -d --wait db
 log "Applying database migrations..."
 "$PYTHON" -m alembic upgrade head
 
-log "Loading the product catalog (data/catalog/products.csv)..."
-"$PYTHON" -m app.services.catalog data/catalog/products.csv
+log "Preparing the product catalog (seed only on first start)..."
+"$PYTHON" -m app.services.catalog --seed-if-uninitialized data/catalog/products.csv
 
 log "Loading the seed knowledge base (data/knowledge_base; unchanged files are skipped)..."
 "$PYTHON" -m app.ingestion.ingest_folder data/knowledge_base --keep

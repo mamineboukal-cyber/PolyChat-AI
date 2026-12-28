@@ -5,6 +5,7 @@ import STRINGS from "../strings";
 import MessageList from "./MessageList";
 import ModeBanner from "./ModeBanner";
 import Composer from "./Composer";
+import OrderTracking from "./OrderTracking";
 import { FALLBACK_TEXTS } from "../useSettings";
 
 function watchConnection(update) {
@@ -53,6 +54,7 @@ export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRe
       </header>
       <ModeBanner mode={mode} notice={texts.waitingNotice} />
       <MessageList mode={mode} onSend={askTopic} messages={messages} waiting={waiting} onRetry={onRetry} onRate={onRate} texts={texts} />
+      <OrderTracking />
       <Composer inputRef={inputRef} botName={texts.botName} disabled={waiting} onSend={onSend} />
     </section>
   );

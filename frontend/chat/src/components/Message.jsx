@@ -1,5 +1,6 @@
 import Icon from "../../../shared/Icon";
 import STRINGS from "../strings";
+import ProductCards from "./ProductCards";
 
 const timeFormat = new Intl.DateTimeFormat(STRINGS.locale, {
   hour: "2-digit",
@@ -67,6 +68,7 @@ export default function Message({ message, restored, botName = STRINGS.botName, 
           <span className="reply-text">{message.text}</span>
         )}
       </p>
+      {!fromUser && !message.byAdmin && message.kind === "normal" && <ProductCards products={message.products} />}
       <span className="message-meta">
         {sender} · {timeFormat.format(new Date(message.time))}
         {fromUser && message.serverId && <span className="checks" aria-label={STRINGS.sent}>✓✓</span>}

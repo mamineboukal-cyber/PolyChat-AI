@@ -56,6 +56,7 @@ def chat_endpoint(request: Request, body: ChatRequest):
         # silent (waiting_human or human: `reply` is then the waiting_human_notice text)
         "mode": turn.mode,
         "bot_silent": turn.bot_silent,
+        **({"products": turn.products} if turn.products else {}),
     }
 
 

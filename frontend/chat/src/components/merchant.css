@@ -1,0 +1,16 @@
+.merchant-products {display:grid;gap:8px;margin:8px 0;width:min(100%, 340px);min-width:0;}
+.merchant-products > strong {font-size:.85rem;color:var(--chat-text, var(--dark));}
+.merchant-products > small,.merchant-tracking small {font-size:.75rem;color:var(--caption);line-height:1.35;}
+.merchant-products article {display:grid;gap:5px;border:1px solid var(--divider);background:var(--surface);border-radius:12px;padding:12px;overflow-wrap:anywhere;box-shadow:var(--panel-shadow);}
+.merchant-products article > span:first-of-type {font-weight:600;}
+.merchant-products article > span:nth-of-type(2) {color:var(--primary-text);font-size:.875rem;font-weight:600;}
+.merchant-products img {width:100%;max-height:108px;object-fit:contain;border-radius:8px;background:var(--selection);}
+.merchant-products a {font-size:.8125rem;color:var(--primary-text);font-weight:600;}
+.merchant-tracking {background:var(--surface);border-top:1px solid var(--divider);padding:8px 16px;font-size:.85rem;}
+.merchant-tracking summary {font-weight:600;color:var(--primary-text);cursor:pointer;}
+.merchant-tracking form {display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;padding:8px 0;}
+.merchant-tracking label {flex:1 1 180px;min-width:0;}
+.merchant-tracking input {width:100%;display:block;font:inherit;padding:8px;border:1px solid var(--divider);background:var(--surface);color:var(--chat-text,var(--dark));border-radius:var(--control-radius);}
+.merchant-tracking button {padding:8px 12px;border:1px solid var(--divider);background:var(--selection);color:var(--primary-text);border-radius:var(--control-radius);font-weight:600;}
+.merchant-tracking > div[role="status"] {padding:6px 0;color:var(--primary-text);}
+@media(max-width:480px) {.merchant-tracking {padding:6px 12px;}.merchant-products article {padding:9px;}}

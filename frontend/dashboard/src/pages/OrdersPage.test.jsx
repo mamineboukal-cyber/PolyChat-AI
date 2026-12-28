@@ -1,0 +1,22 @@
+import {render, screen, fireEvent, waitFor} from "@testing-library/react";
+import {it,expect,vi} from "vitest";
+import OrdersPage from "./OrdersPage";
+import * as api from "../ordersApi";
+vi.mock("../ordersApi");
+it("creates a real tracking entry and displays issued token once, then updates status",async()=>{
+  api.listOrders.mockResolvedValue([]);
+  const record={id:1,reference:"ORD-ABC",status:"received",updated_at:"2026-12-28T00:00:00Z"};
+  const token="pct_"+"a".repeat(43);
+  api.createOrder.mockResolvedValue({...record,tracking_token:token});
+  api.updateOrder.mockResolvedValue({...record,status:"shipped"});
+  render(<OrdersPage/>);
+  await waitFor(()=>expect(screen.getByRole("button",{name:"Create order tracking entry"})).toBeEnabled());
+  fireEvent.click(screen.getByRole("button",{name:"Create order tracking entry"}));
+  await waitFor(()=>expect(screen.getByText(token)).toBeInTheDocument());
+  expect(api.createOrder).toHaveBeenCalledWith("received");
+  fireEvent.click(screen.getByRole("button",{name:"Hide token"}));
+  expect(screen.queryByText(token)).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Status for ORD-ABC"),{target:{value:"shipped"}});
+  await waitFor(()=>expect(screen.getByLabelText("Status for ORD-ABC")).toHaveValue("shipped"));
+  expect(api.updateOrder).toHaveBeenCalledWith(1,"shipped");
+});

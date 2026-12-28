@@ -18,10 +18,12 @@ from app.services.conversations import (
     get_history,
     insert_message,
     open_conversation,
+    product_cards,
     session_owner,
 )
 from app.services.handoff import close_turn, open_turn
 from app.services.inquiries import link_inquiry_message, record_inquiry, take_new_inquiry_id
+from app.services.orders import redact_tracking_tokens
 from app.services.settings import store_facts, ui_text
 
 __all__ = ["AnswerResult", "ChatTurn", "answer", "chat", "chat_turn", "error_result",
@@ -97,6 +99,7 @@ class ChatTurn:
     # True when the bot did not answer (mode waiting_human or human): only the customer's
     # message was stored, `reply` is the waiting_human_notice text, reply_message_id None
     bot_silent: bool = False
+    products: list | None = None
 
 
 def chat_turn(question, session_id=None, visitor_id=None, now=None):
@@ -108,6 +111,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
     the conversation in waiting_human. `now` is a fake clock for tests (None: the
     database's now()); it is used for the mode rules and as the time of this turn's
     messages and mode change."""
+    question = redact_tracking_tokens(question)
     conversation_id, session_id, visitor_id = open_conversation(session_id, visitor_id)
     # the mode is read, and a run-out mode ended, in the same transaction that saves a
     # silent turn's message, with the conversation row locked (handoff.open_turn)
@@ -140,6 +144,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
             reply, kind = ui_text("error_message"), "error"
     # saved after answering, so `history` never contains the current question; the mode
     # change (a handoff starts waiting_human) is in the same transaction, row locked
+    stored_sources = 0
     with connect() as conn:
         mode = close_turn(conn, conversation_id, kind, now)
         user_message_id = insert_message(conn, conversation_id, "user", question,
@@ -149,7 +154,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
         # what the reply was built from, for the dashboard; only when the reply sent is
         # the model's own (not a handoff or error text that replaced it)
         if reply == result.reply:
-            save_sources_safely(conn, reply_message_id, result.sources)
+            stored_sources = save_sources_safely(conn, reply_message_id, result.sources)
     if new_inquiry_id is not None:
         try:
             # the dashboard shows exactly this message as the one that raised the inquiry;
@@ -158,7 +163,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
         except Exception as e:
             log.exception("could not link the inquiry to its message: %s", e)
     return ChatTurn(reply, kind, session_id, visitor_id, user_message_id, reply_message_id,
-                    mode)
+                    mode, products=product_cards(result.sources, kind) if stored_sources else [])
 
 
 def chat(question, session_id=None):

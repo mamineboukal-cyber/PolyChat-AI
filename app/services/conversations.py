@@ -1,7 +1,12 @@
+import logging
+
 from dotenv import load_dotenv
 
 from app.core.db import connect
+from app.retrieval.sources import sources_by_message
 from app.services.handoff import effective_mode
+
+log = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -137,12 +142,21 @@ def messages_and_mode(session_id, visitor_id, after=0, limit=100, now=None):
             "ORDER BY id LIMIT %s",
             (owned[0], after, limit + 1),
         ).fetchall()
+        try:
+            with conn.transaction():
+                sources = sources_by_message(conn, [row[0] for row in rows[:limit]
+                    if row[1] == "assistant" and row[4] == "normal" and not row[5]])
+        except Exception:
+            sources = {}
     keys = ("id", "role", "text", "created_at", "reply_kind", "by_admin", "rating")
     mode = effective_mode(*owned[1:])
     messages = []
     for row in rows[:limit]:
         message = dict(zip(keys, row, strict=False))
         message["rating"] = rating_name(message["rating"])
+        cards = product_cards(sources.get(row[0], []), message["reply_kind"])
+        if cards:
+            message["products"] = cards
         messages.append(message)
     return messages, len(rows) > limit, mode
 
@@ -177,3 +191,25 @@ def rate_message(session_id, visitor_id, message_id, rating):
         ).fetchone()
     return NOT_RATABLE if row is None else rating_name(row[0])
 
+
+def product_cards(sources, kind):
+    """Current catalog metadata from verified product provenance, not reply text."""
+    if kind != "normal":
+        return []
+    skus = []
+    for source in sources:
+        if source.get("kind") != "product":
+            continue
+        name = source.get("name") or ""
+        label, sep, sku = name.rpartition(" (")
+        sku = sku.removesuffix(")")
+        if sep and sku and name.endswith(")") and (source.get("content") or "").splitlines()[:1] == [f"Product: {label} (code {sku})"] and sku not in skus:
+            skus.append(sku)
+    if not skus:
+        return []
+    try:
+        from app.services.catalog import get_display_products
+        return get_display_products(skus[:3])
+    except Exception:
+        log.warning("could not load related catalog products")
+        return []

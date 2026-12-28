@@ -1,0 +1,13 @@
+.playground { display: grid; gap: 16px; max-width: 960px; }
+.playground-intro { margin: 0; line-height: 1.5; }
+.playground-panel { padding: 20px; min-width: 0; overflow-wrap: anywhere; }
+.playground-panel h2 { margin: 0 0 16px; font-size: 1.1rem; }
+.playground-panel textarea { max-width: none; }
+.playground-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.playground-actions > span:first-child { margin-right: auto; }
+.playground-meta { display: flex; justify-content: space-between; gap: 8px; }
+.playground-reply { white-space: pre-wrap; line-height: 1.6; }
+.playground-error { color: var(--c-danger, #c0392b); }
+.playground-source { border-top: 1px solid var(--c-border, #ddd); padding: 12px 0; }
+.playground-source summary { cursor: pointer; font-weight: 600; }
+.playground-source p { white-space: pre-wrap; }

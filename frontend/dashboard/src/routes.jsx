@@ -12,6 +12,10 @@ import SettingsPage from "./pages/SettingsPage";
 import ReportsPage from "./pages/ReportsPage";
 import ReportPage from "./pages/ReportPage";
 import HomePage from "./pages/HomePage";
+import OnboardingPage from "./pages/OnboardingPage";
+import PlaygroundPage from "./pages/PlaygroundPage";
+import CatalogPage from "./pages/CatalogPage";
+import OrdersPage from "./pages/OrdersPage";
 
 // Every page of the dashboard. A data router (createBrowserRouter) is used so a page
 // can block navigation while it has unsaved changes (useBlocker).
@@ -21,6 +25,10 @@ export const routes = [
     element: <App />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: "onboarding", element: <OnboardingPage /> },
+      { path: "playground", element: <PlaygroundPage /> },
+      { path: "catalog", element: <CatalogPage /> },
+      { path: "orders", element: <OrdersPage /> },
       { path: "inquiries", element: <InquiriesPage /> },
       { path: "inquiries/:id", element: <InquiryPage /> },
       { path: "knowledge-gaps", element: <KnowledgeGapsPage /> },

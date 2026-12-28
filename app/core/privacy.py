@@ -14,6 +14,7 @@ may need the email or phone a customer gave to reach them.
 """
 import re
 
+TRACKING_TOKEN = re.compile(r"pct_[A-Za-z0-9_-]{43}")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 CARD = re.compile(r"(?<![\d+])\d(?:[ -]?\d){12,18}(?!\d)")
 PHONE = re.compile(
@@ -41,6 +42,7 @@ def mask_pii(text):
     """The text with emails, card numbers and phone numbers replaced (see above)."""
     if not text:
         return text
+    text = TRACKING_TOKEN.sub("[private tracking token removed]", text)
     text = EMAIL.sub("[email]", text)
     # phones first: a 14-digit 00212... number could pass the card check by chance
     text = PHONE.sub("[phone]", text)

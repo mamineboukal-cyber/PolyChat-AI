@@ -34,7 +34,7 @@ function freshChat() {
 function restoreChat() {
   const saved = loadChat();
   if (!saved) return freshChat();
-  const messages = saved.messages.filter((message) => message.role !== "handoff");
+  const messages = saved.messages.filter((message) => message.role !== "handoff").map(({products, ...message}) => ({...message, ...(products?.length ? {hadProducts:true} : {})}));
   if (messages.length === 0) return freshChat();
   const last = messages[messages.length - 1];
   // a user message with a serverId reached the server: nothing to retry
@@ -110,6 +110,7 @@ export default function useChat() {
         );
         const reply = makeMessage("bot", result.reply, {
           kind: result.replyKind,
+          ...(result.products?.length ? { products: result.products, hadProducts: true } : {}),
           ...(result.replyMessageId !== null ? { serverId: result.replyMessageId } : {}),
         });
         // the customer's message reached the server: keep its id (see restoreChat)
@@ -201,7 +202,7 @@ export default function useChat() {
             cursor,
             messages: [
               ...current.messages,
-              ...fresh.map((m) => makeMessage("bot", m.text, { kind: m.replyKind, serverId: m.id, ...(m.byAdmin ? { byAdmin: true } : {}) })),
+              ...fresh.map((m) => makeMessage("bot", m.text, { kind: m.replyKind, serverId: m.id, ...(m.products?.length ? { products: m.products, hadProducts: true } : {}), ...(m.byAdmin ? { byAdmin: true } : {}) })),
             ],
           };
         });
@@ -236,7 +237,26 @@ export default function useChat() {
     // a new session (first reply, or the server replaced it) or a new reply restarts the loop
   }, [chat.sessionId, pollRound]);
 
+  // Rehydrate catalog cards from the owned message's sources, not from browser cache.
+  useEffect(() => {
+    const sessionId = chat.sessionId;
+    if (!sessionId || !visitorId.current) return;
+    const pending = chatRef.current.messages.filter(m => m.hadProducts && !m.products && m.serverId);
+    let stopped = false;
+    Promise.all(pending.map(async m => {
+      try {
+        const response = await fetchNewMessages(sessionId, visitorId.current, m.serverId - 1);
+        const match = response.messages.find(item => item.id === m.serverId);
+        if (!stopped) setChat(current => current.sessionId === sessionId ? {...current,
+          messages: current.messages.map(item => item.serverId === m.serverId ?
+            {...item, products: match?.products ?? []} : item)} : current);
+      } catch { /* no unverified cards */ }
+    }));
+    return () => { stopped = true; };
+  }, [chat.sessionId]);
+
   function send(text) {
+    text = text.replace(/pct_[A-Za-z0-9_-]{43}/g, "[private tracking token removed]");
     if (busy.current) return;
     addMessages(makeMessage("user", text));
     ask(text);

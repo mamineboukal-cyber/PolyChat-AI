@@ -8,6 +8,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.api.admin import router as admin_router
 from app.api.chat import router as chat_router
+from app.api.orders import router as orders_router
 from app.core.auth import require_admin
 from app.core.auth import router as auth_router
 from app.core.db import close_pools
@@ -32,3 +33,4 @@ app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded)
 app.include_router(auth_router, prefix="/admin")
 app.include_router(admin_router, prefix="/admin", dependencies=[Depends(require_admin)])
 app.include_router(chat_router)
+app.include_router(orders_router)
