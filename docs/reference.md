@@ -443,6 +443,15 @@ Catalog startup uses `python -m app.services.catalog --seed-if-uninitialized`; t
 - `GET /admin/orders`, `POST /admin/orders` with `{status}`, `PATCH /admin/orders/{id}` with `{status}`: merchant-maintained status. Creation returns a random bearer token once; only its hash is stored. The public `POST /orders/track` accepts `{token}`, is rate-limited and returns minimal status only. No customer PII or carrier API is stored or queried. Treat tokens as secrets and send them privately, not via the LLM.
 - The optional normal-reply `products` field contains current related catalog metadata for up to three products actually retrieved by the agent. The public chat endpoint never exposes the raw internal sources, and the visitor-specific message endpoint only returns the owning conversation's cards.
 
+## Support workflow refinements
+
+- Ticket metadata on protected conversation list/detail is separate from bot/human mode. PATCH `/admin/conversations/{id}/workflow` with `{priority?, ticket_status?}` changes it explicitly; repeated resolved status retains the first recorded time and reopening clears it. POST `/admin/conversations/{id}/draft` generates a read-only reviewed draft using current thread context with PII/tracking masking.
+- Knowledge Gaps, inquiries and saved answers can open the isolated Playground with a prefilled question passed in router state, not a public query string. No auto-submit or auto-save; the operator confirms any actual knowledge change.
+- Document upload UI queues files individually via the existing PDF endpoint. Admin text-only chunk inspection is bounded and excludes vectors. Prior indexed-text revisions are retained (up to 20); restore archives current text and rebuilds chunks/embeddings in the transaction. The processed file on disk is not rewritten by restore.
+- Public settings add only the display `store_name` and presentation settings `logo_url` / `primary_color` to the existing UI fields. Other store facts remain private. The optional logo is merchant-supplied HTTPS, fetched only by the browser with no referrer. Default theme remains unchanged; selected brand fills maintain readable white text.
+- GET `/admin/analytics?days=7|30|90` exposes defined event-based counts, durations, ratings and unresolved gap themes; see the UI definitions for each denominator. Durations are elapsed wall time, not business-hours estimates. Unavailable metrics have null rates/durations.
+- The reranker is an explicit experimental parameter of retrieval; the current production RRF call stays unchanged pending measured quality. `evaluation.retrieval_benchmark` compares the baseline and candidate on actual labeled document questions, and `evaluation.run_ragas` supports per-language coverage and isolated results directories.
+
 ## Admin routes (`/admin/...`)
 
 `POST /admin/login` (a form with `username` and `password`) returns

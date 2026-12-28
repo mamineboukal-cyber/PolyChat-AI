@@ -29,7 +29,7 @@ def health():
 
 @router.get("/settings")
 def public_settings():
-    """The chat page's texts (ui settings only; store facts are never sent here)."""
+    """Public UI texts, branding, and store display name (other store facts stay private)."""
     try:
         return ui_settings()
     except Exception as e:

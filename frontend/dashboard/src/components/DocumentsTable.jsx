@@ -5,7 +5,7 @@ import EmptyState from "./EmptyState";
 
 const T = STRINGS.documents;
 
-export default function DocumentsTable({ documents, onDelete, disabled }) {
+export default function DocumentsTable({ documents, onDelete, onInspect, disabled }) {
   if (documents.length === 0) {
     return (
       <EmptyState icon="documents" title={T.emptyTitle}>
@@ -21,6 +21,7 @@ export default function DocumentsTable({ documents, onDelete, disabled }) {
           <td data-label={T.colChunks} className="num">{doc.chunks}</td>
           <td data-label={T.colUpdated}><Timestamp iso={doc.updatedAt} /></td>
           <td className="actions">
+            {onInspect && <button type="button" className="btn btn--small" disabled={disabled} onClick={() => onInspect(doc)} aria-label={`Inspect ${doc.name}`}>Inspect</button>}
             <button
               type="button"
               className="btn btn--small"

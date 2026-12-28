@@ -146,7 +146,7 @@ def conversation_detail(conversation_id: int):
         return None
     with connect() as conn:
         head = conn.execute(
-            f"SELECT c.id, c.session_id, c.visitor_id, c.started_at, {_EFFECTIVE_MODE} "
+            f"SELECT c.id, c.session_id, c.visitor_id, c.started_at, {_EFFECTIVE_MODE}, c.priority, c.ticket_status, c.resolved_at "
             "FROM conversations c WHERE c.id = %(id)s",
             {**_MODE_PARAMS, "id": conversation_id},
         ).fetchone()
@@ -166,13 +166,14 @@ def conversation_detail(conversation_id: int):
             "WHERE i.conversation_id = %s ORDER BY i.created_at, i.id",
             (conversation_id,),
         ).fetchall()
-    cid, session_id, visitor_id, started_at, mode = head
+    cid, session_id, visitor_id, started_at, mode, priority, ticket_status, resolved_at = head
     return {
         "id": cid,
         "session_id": str(session_id),
         "visitor_id": str(visitor_id) if visitor_id is not None else None,
         "started_at": started_at,
         "mode": mode,
+        "priority": priority, "ticket_status": ticket_status, "resolved_at": resolved_at,
         # rating: the customer's "up" / "down" / None; sources: what a bot reply was
         # built from (app/retrieval/sources.py), [] for other messages and older replies
         "messages": [
@@ -189,7 +190,8 @@ def conversation_detail(conversation_id: int):
     }
 
 
-def list_conversations(mode, limit: int, offset: int, search: str = "") -> dict:
+def list_conversations(mode, limit: int, offset: int, search: str = "",
+                       priority=None, ticket_status=None, sort="waiting") -> dict:
     """Waiting first, then latest activity. A team reply clears pending customer
     messages globally. The inbox also tracks the last customer message seen in
     this browser, so simply reading a thread never writes to the database.
@@ -198,7 +200,7 @@ def list_conversations(mode, limit: int, offset: int, search: str = "") -> dict:
         rows = conn.execute(
             f"""
             WITH activity AS (
-                SELECT c.id, c.visitor_id, {_EFFECTIVE_MODE} AS mode, c.mode_updated_at,
+                SELECT c.id, c.visitor_id, {_EFFECTIVE_MODE} AS mode, c.mode_updated_at, c.priority, c.ticket_status, c.resolved_at,
                        count(m.id) AS messages, coalesce(max(m.created_at), c.started_at) AS last_message_at,
                        max(m.id) FILTER (WHERE m.role = 'user') AS customer_id,
                        max(m.id) FILTER (WHERE m.by_admin) AS admin_id,
@@ -208,9 +210,14 @@ def list_conversations(mode, limit: int, offset: int, search: str = "") -> dict:
             ), filtered AS (
                 SELECT * FROM activity
                 WHERE found AND (%(mode)s::text IS NULL OR mode = %(mode)s)
+                  AND (%(priority)s::text IS NULL OR priority = %(priority)s)
+                  AND (%(ticket_status)s::text IS NULL OR ticket_status = %(ticket_status)s)
             ), page AS (
                 SELECT * FROM filtered
-                ORDER BY (mode = 'waiting_human') DESC, last_message_at DESC, id DESC
+                ORDER BY (%(sort)s = 'priority' AND priority = 'urgent') DESC,
+                         (%(sort)s = 'waiting' AND mode = 'waiting_human') DESC,
+                         CASE WHEN %(sort)s = 'oldest' THEN last_message_at END ASC,
+                         last_message_at DESC, id DESC
                 LIMIT %(limit)s OFFSET %(offset)s
             )
             SELECT (SELECT count(*) FROM filtered),
@@ -218,16 +225,21 @@ def list_conversations(mode, limit: int, offset: int, search: str = "") -> dict:
                    p.id, p.visitor_id, p.mode, p.mode_updated_at, p.messages, p.last_message_at,
                    (SELECT left(m.content, {PREVIEW_CHARS}) FROM messages m
                     WHERE m.conversation_id = p.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1),
-                   p.customer_id, coalesce(p.customer_id > coalesce(p.admin_id, 0), false)
+                   p.customer_id, coalesce(p.customer_id > coalesce(p.admin_id, 0), false),
+                   p.priority, p.ticket_status, p.resolved_at
             FROM (VALUES (1)) AS anchor(n) LEFT JOIN page p ON true
-            ORDER BY (p.mode = 'waiting_human') DESC, p.last_message_at DESC, p.id DESC
+            ORDER BY (%(sort)s = 'priority' AND p.priority = 'urgent') DESC,
+                     (%(sort)s = 'waiting' AND p.mode = 'waiting_human') DESC,
+                     CASE WHEN %(sort)s = 'oldest' THEN p.last_message_at END ASC,
+                     p.last_message_at DESC, p.id DESC
             """,
-            {**_MODE_PARAMS, "mode": mode, "limit": limit, "offset": offset, "search": search},
+            {**_MODE_PARAMS, "mode": mode, "limit": limit, "offset": offset, "search": search,
+             "priority": priority, "ticket_status": ticket_status, "sort": sort},
         ).fetchall()
     # The outer join preserves both counts even on an empty page.
     total, waiting = rows[0][:2]
     keys = ("id", "visitor_id", "mode", "mode_updated_at", "messages", "last_message_at",
-            "preview", "last_customer_id", "unread")
+            "preview", "last_customer_id", "unread", "priority", "ticket_status", "resolved_at")
     conversations = []
     for row in rows:
         if row[2] is None:
@@ -335,3 +347,21 @@ def return_to_bot(conversation_id: int):
         conn.execute("UPDATE conversations SET mode = 'bot' WHERE id = %s", (conversation_id,))
     return {"conversation_id": conversation_id, "previous_mode": previous, "mode": "bot",
             "changed": previous != "bot"}
+
+
+def update_workflow(conversation_id: int, priority=None, ticket_status=None):
+    """Atomic explicit workflow transition; preserve the first resolution time."""
+    if not 0 < conversation_id <= CONVERSATION_ID_MAX:
+        return None
+    with connect() as conn:
+        row = conn.execute(
+            """UPDATE conversations
+               SET priority = coalesce(%(priority)s, priority),
+                   resolved_at = CASE WHEN %(status)s::text IS NULL THEN resolved_at
+                       WHEN %(status)s = 'resolved' THEN coalesce(resolved_at, now())
+                       ELSE NULL END,
+                   ticket_status = coalesce(%(status)s, ticket_status)
+               WHERE id = %(id)s RETURNING id, priority, ticket_status, resolved_at""",
+            {"id": conversation_id, "priority": priority, "status": ticket_status},
+        ).fetchone()
+    return dict(zip(("id", "priority", "ticket_status", "resolved_at"), row, strict=True)) if row else None

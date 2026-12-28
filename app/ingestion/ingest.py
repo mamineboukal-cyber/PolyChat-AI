@@ -10,6 +10,7 @@ from app.ingestion.chunk_documents import split_text
 from app.ingestion.loaders import load_text
 from app.retrieval.embeddings import MODEL_NAME, embed_chunks, embed_passages, get_conn
 
+MAX_PRIOR_VERSIONS = 20
 TITLE_MAX = 50  # documents.title is varchar(50)
 
 # Words of a file name that decide its category (whole words, so "returning_customers"
@@ -76,32 +77,41 @@ def ingest_file(
     content_hash = hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     with conn.transaction():
+        # Also serializes new identities, folder ingestion and rollback with uploads.
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (source_name,))
         existing = conn.execute(
-            "SELECT id, content_hash, title, category, origin FROM documents "
+            "SELECT id, content_hash, title, category, origin, seed_protected FROM documents "
             "WHERE source_name = %s FOR UPDATE",
             (source_name,),
         ).fetchone()
+        if existing and origin == "seed" and existing[5]:
+            return "protected"
         if existing and origin == "seed" and existing[4] != "seed":
             if existing[1] != content_hash:
                 return "protected"
+            _archive_current(conn, existing[0])
             conn.execute("UPDATE documents SET origin = 'seed' WHERE id = %s", (existing[0],))
         if existing and existing[1] == content_hash:
             if (existing[2], existing[3]) == (title, category):
                 return "skipped"
             # Same text, new title/category: the chunks and embeddings are still right.
+            if not (origin == "seed" and existing[4] != "seed"):
+                _archive_current(conn, existing[0])
             conn.execute(
                 "UPDATE documents SET title = %s, category = %s WHERE id = %s",
                 (title, category, existing[0]),
             )
             return "updated"
 
+        if existing:
+            _archive_current(conn, existing[0])
         document_id = conn.execute(
             "INSERT INTO documents (title, category, content, source_name, content_hash, origin) "
             "VALUES (%s, %s, %s, %s, %s, %s) "
             "ON CONFLICT (source_name) DO UPDATE SET "
             "title = EXCLUDED.title, category = EXCLUDED.category, "
             "content = EXCLUDED.content, content_hash = EXCLUDED.content_hash, "
-            "origin = EXCLUDED.origin "
+            "origin = EXCLUDED.origin, seed_protected = false "
             "RETURNING id",
             (title, category, text, source_name, content_hash, origin),
         ).fetchone()[0]
@@ -111,11 +121,62 @@ def ingest_file(
     return "updated" if existing else "created"
 
 
+def _archive_current(conn, document_id):
+    """Save the current revision and retain only the latest 20 prior revisions.
+    Runs inside the same transaction as the modifying operation."""
+    conn.execute(
+        "INSERT INTO document_versions (document_id, source_name, title, category, content, "
+        "content_hash, origin, seed_protected, document_updated_at) "
+        "SELECT id, source_name, title, category, content, content_hash, origin, "
+        "seed_protected, updated_at FROM documents WHERE id=%s", (document_id,),
+    )
+    conn.execute(
+        "DELETE FROM document_versions WHERE document_id=%s AND id IN "
+        "(SELECT id FROM document_versions WHERE document_id=%s ORDER BY id DESC OFFSET %s)",
+        (document_id, document_id, MAX_PRIOR_VERSIONS),
+    )
+
+
+def restore_version(conn, document_id, version_id):
+    """Restore archived text and rebuild actual embeddings in one transaction.
+    A restored version is admin-managed, preventing immediate seed replacement.
+    The processed PDF on disk is not replaced: the database is authoritative."""
+    if not conn.autocommit:
+        raise ValueError("restore_version needs an autocommit connection")
+    with conn.transaction():
+        found = conn.execute("SELECT source_name FROM documents WHERE id=%s", (document_id,)).fetchone()
+        if found is None:
+            return None
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (found[0],))
+        current = conn.execute("SELECT id FROM documents WHERE id=%s FOR UPDATE", (document_id,)).fetchone()
+        if current is None:
+            return None
+        version = conn.execute(
+            "SELECT title, category, content, content_hash FROM document_versions "
+            "WHERE id=%s AND document_id=%s", (version_id, document_id),
+        ).fetchone()
+        if version is None:
+            return None
+        _archive_current(conn, document_id)
+        title, category, content, content_hash = version
+        conn.execute(
+            "UPDATE documents SET title=%s, category=%s, content=%s, content_hash=%s, "
+            "origin='upload', seed_protected=true WHERE id=%s", (title, category, content, content_hash, document_id),
+        )
+        _rebuild_chunks(conn, document_id, content)
+        chunks = conn.execute("SELECT count(*) FROM document_chunks WHERE document_id=%s AND embedding IS NOT NULL", (document_id,)).fetchone()[0]
+        if chunks == 0:
+            raise ValueError("Archived revision has no indexable chunks")
+        return {"status": "restored", "document_id": document_id, "version_id": version_id, "chunks": chunks}
+
+
 def _rebuild_chunks(conn, document_id, text):
     """Replace the document's chunks (inside the caller's transaction)."""
     conn.execute("DELETE FROM document_chunks WHERE document_id = %s", (document_id,))
     pieces = split_text(text)
     vectors = embed_passages(pieces)
+    if len(vectors) != len(pieces) or any(vector is None for vector in vectors):
+        raise ValueError("Embedding model did not return one vector per chunk")
     with conn.cursor() as cur:
         cur.executemany(
             "INSERT INTO document_chunks "

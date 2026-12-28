@@ -11,6 +11,7 @@ import InquiryCard from "../components/InquiryCard";
 import AnswerForm from "../components/AnswerForm";
 import StatusActions from "../components/StatusActions";
 import Notice from "../components/Notice";
+import TestAnswerLink, { inquiryTestQuestion } from "../components/TestAnswerLink";
 import { SavedAnswerActions } from "../components/SavedAnswerDialogs";
 
 const T = STRINGS.inquiries;
@@ -67,6 +68,10 @@ export default function InquiryPage() {
                 {T.factApproved}: <span>{T.noApproved}</span>
               </p>
             )}
+            <div className="actions-row">
+              <TestAnswerLink question={inquiryTestQuestion(q)}>{q.approved_answer ? "Test approved answer" : "Test current agent"}</TestAnswerLink>
+              <span className="muted small">Preview only. Does not send to customers or save an answer.</span>
+            </div>
             {savedNotice && <Notice kind="success" onDismiss={() => setSavedNotice(null)}>{savedNotice}</Notice>}
           </section>
 

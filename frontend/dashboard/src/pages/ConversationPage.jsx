@@ -15,6 +15,7 @@ import ReturnToBot from "../components/ReturnToBot";
 import MarkAnswered from "../components/MarkAnswered";
 import ConversationsByMode, { visitorLabel } from "../components/ConversationsByMode";
 import Icon from "../components/Icon";
+import { TicketControls, HandoffAssist } from "../components/TicketWorkflow";
 import "./Inbox.css";
 
 const T = STRINGS.conversations;
@@ -31,7 +32,7 @@ function loadSeen() {
   }
 }
 
-function Context({ c, refresh }) {
+function Context({ c, refresh, onDraft }) {
   const history = useRequest(() => c.visitor_id ? getVisitorConversations(c.visitor_id) : Promise.resolve(null), [c.visitor_id]);
   const dates = [c.messages[0]?.created_at ?? c.started_at, c.messages.at(-1)?.created_at];
   for (const row of history.data?.conversations ?? []) dates.push(row.first_message, row.last_message);
@@ -59,6 +60,7 @@ function Context({ c, refresh }) {
           <p>{T.startedAt}: <Timestamp iso={c.started_at} /></p>
         </details>
       </section>
+      <HandoffAssist c={c} onDraft={onDraft} />
       <section aria-labelledby="inquiries-title">
         <h2 id="inquiries-title">{T.inquiriesTitle}</h2>
         {c.inquiries.length === 0 ? <p className="muted">{T.noInquiries}</p> : (
@@ -98,6 +100,7 @@ function Thread({ id, onRead, onAction }) {
   const scroller = useRef(null);
   const atEnd = useRef(true);
   const [takingOver, setTakingOver] = useState(false);
+  const [suggestion, setSuggestion] = useState(null);
   const lastCustomer = c?.messages.findLast((m) => m.role === "user")?.id;
   const latest = c?.messages.at(-1)?.id;
 
@@ -144,6 +147,7 @@ function Thread({ id, onRead, onAction }) {
                 {c.mode && <ReturnToBot conversationId={c.id} showButton={c.mode !== "bot"} onDone={refresh} />}
               </div>
             </header>
+            {c.ticket_status && <TicketControls c={c} onDone={refresh} />}
             <section className="inbox-messages" aria-labelledby="messages-title" ref={scroller}
               onScroll={(event) => {
                 const el = event.currentTarget;
@@ -161,20 +165,20 @@ function Thread({ id, onRead, onAction }) {
               )}
             </section>
             {takingOver && <p className="inbox-hint">Send your first reply to take over. Until then the mode stays unchanged.</p>}
-            <ReplyBox inputRef={input} conversationId={c.id} onSent={refresh} />
+            <ReplyBox inputRef={input} conversationId={c.id} onSent={refresh} suggestion={suggestion?.questionId === lastCustomer ? suggestion : null} />
           </>
         )}
       </div>
-      {c && <ContextPane c={c} refresh={refresh} drawer={drawer} />}
+      {c && <ContextPane c={c} refresh={refresh} drawer={drawer} onDraft={(text, questionId) => { setSuggestion({text, questionId}); drawer.current.close(); input.current.focus(); }} />}
     </>
   );
 }
 
-function ContextPane({ c, refresh, drawer }) {
+function ContextPane({ c, refresh, drawer, onDraft }) {
   return (
     <dialog className="inbox-context" ref={drawer} aria-label="Conversation context">
       <button className="btn btn--small" onClick={() => drawer.current.close()}>Close context</button>
-      <Context c={c} refresh={refresh} />
+      <Context c={c} refresh={refresh} onDraft={onDraft} />
     </dialog>
   );
 }

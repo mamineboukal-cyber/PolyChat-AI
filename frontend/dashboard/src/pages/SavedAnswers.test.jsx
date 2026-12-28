@@ -72,6 +72,10 @@ describe("answer form: save to the knowledge base", () => {
     // reloaded: the question is resolved and shows the saved text
     await waitFor(() => expect(s.count(DETAIL)).toBe(2));
     expect(await screen.findByText(SAVED_TEXT)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Test approved answer" }));
+    expect(await screen.findByLabelText("Question")).toHaveValue("do you sell ps5?");
+    expect(s.count("POST /admin/playground")).toBe(0);
+    expect(s.count(ANSWER)).toBe(1);
   });
 
   it("when saving was skipped, the result says so and why, and never claims it was saved", async () => {

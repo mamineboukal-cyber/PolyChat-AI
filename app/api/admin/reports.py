@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.api.admin.common import DetailErrorRoute, _error
-from app.services import reports
+from app.services import analytics, reports
 
 router = APIRouter(route_class=DetailErrorRoute)
 
@@ -55,3 +55,14 @@ def report_detail(report_id: str):
     except Exception as e:
         return _error(500, f"could not read the report: {type(e).__name__}: {e}")
     return found if found is not None else not_found
+
+
+@router.get("/analytics")
+def support_analytics(days: int = 30):
+    """Actual rolling metrics; never changes saved weekly reports."""
+    if days not in analytics.RANGES:
+        return _error(422, "days must be 7, 30 or 90")
+    try:
+        return analytics.support_analytics(days)
+    except Exception:
+        return _error(500, "could not read support analytics")

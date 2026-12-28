@@ -1,13 +1,14 @@
 """The Documents page: upload, list and delete, and the Home page's numbers (/stats)."""
 from dataclasses import asdict
 
-from fastapi import APIRouter, File, Request, Response, UploadFile
+from fastapi import APIRouter, File, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 
 from app.api.admin.common import _error
+from app.ingestion import ingest
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
-from app.services import dashboard
+from app.services import dashboard, document_history
 
 # Room for the multipart boundaries and part headers around the file itself; the
 # exact 10 MB limit on the file is enforced again while it is copied.
@@ -97,3 +98,39 @@ def delete_document(document_id: str):
     if not deleted:
         return not_found
     return Response(status_code=204)
+
+
+def _id(raw, maximum):
+    return int(raw) if raw.isascii() and raw.isdigit() and len(raw) <= 19 and 0 < int(raw) <= maximum else None
+
+
+@router.get("/documents/{document_id}/chunks")
+def document_chunks(document_id: str, limit: int = Query(20, ge=1, le=50),
+                    offset: int = Query(0, ge=0, le=100000), search: str = Query("", max_length=200)):
+    number = _id(document_id, dashboard.PG_INTEGER_MAX)
+    if number is None:
+        return _error(404, "Document not found")
+    result = document_history.chunks(number, limit, offset, search)
+    return result if result is not None else _error(404, "Document not found")
+
+
+@router.get("/documents/{document_id}/versions")
+def document_versions(document_id: str):
+    number = _id(document_id, dashboard.PG_INTEGER_MAX)
+    if number is None:
+        return _error(404, "Document not found")
+    result = document_history.versions(number)
+    return result if result is not None else _error(404, "Document not found")
+
+
+@router.post("/documents/{document_id}/versions/{version_id}/restore")
+def restore_document_version(document_id: str, version_id: str):
+    number, revision = _id(document_id, dashboard.PG_INTEGER_MAX), _id(version_id, 2**63 - 1)
+    if number is None or revision is None:
+        return _error(404, "Document version not found")
+    try:
+        with ingest.connect() as conn:
+            result = ingest.restore_version(conn, number, revision)
+    except Exception:
+        return _error(500, "Could not restore the document. No successful restore was completed.")
+    return result if result is not None else _error(404, "Document version not found")

@@ -4,9 +4,9 @@ import Icon from "./Icon";
 
 const T = STRINGS.documents;
 
-// File picker and drop zone for one PDF. The file is not checked here: the server
+// File picker and drop zone for a queue of PDFs. The file is not checked here: the server
 // decides (type, size, content) and its own error text is shown.
-export default function UploadBox({ uploading, onFile, onTooMany }) {
+export default function UploadBox({ uploading, onFiles }) {
   const input = useRef(null);
   const [over, setOver] = useState(false);
   const busy = uploading !== null;
@@ -16,14 +16,13 @@ export default function UploadBox({ uploading, onFile, onTooMany }) {
     setOver(false);
     if (busy) return;
     const files = event.dataTransfer?.files ?? [];
-    if (files.length > 1) onTooMany();
-    else if (files.length === 1) onFile(files[0]);
+    if (files.length) onFiles(Array.from(files));
   }
 
   function onChange(event) {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = ""; // so the same file can be chosen again
-    if (file) onFile(file);
+    if (!busy && files.length) onFiles(files);
   }
 
   return (
@@ -59,6 +58,7 @@ export default function UploadBox({ uploading, onFile, onTooMany }) {
         ref={input}
         type="file"
         accept=".pdf,application/pdf"
+        multiple
         className="visually-hidden"
         aria-label={T.choose}
         tabIndex={-1}

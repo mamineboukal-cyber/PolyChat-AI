@@ -8,8 +8,10 @@ migrations and this file agree). Document uploads and deletes never touch this t
 """
 import json
 import logging
+import re
 import unicodedata
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from app.core.db import connect
 
@@ -46,6 +48,8 @@ SETTINGS = {
         "Thanks, your conversation has been passed to our support team. They reply here when "
         "they are available, during support hours. You can also start a new chat at any time.",
     ),
+    "logo_url": Setting("ui", 2048, "", "https_url"),
+    "primary_color": Setting("ui", 7, "#6934ce", "hex_color"),
     # store: given to the bot in its instructions
     "store_name": Setting("store", 60, "MoroccoTech", "single_line"),
     "store_about": Setting(
@@ -79,6 +83,8 @@ def _check(key, value):
     """(reason, message) for why `value` cannot be stored under `key`, or None.
     `value` is already trimmed."""
     setting = SETTINGS[key]
+    if key == "logo_url" and not value:
+        return None
     if not value:
         return "empty", f"{key}: must not be empty"
     if len(value) > setting.max_length:
@@ -94,6 +100,18 @@ def _check(key, value):
         return "control_characters", f"{key}: must not contain control characters"
     if setting.rule == "email" and not _looks_like_email(value):
         return "invalid_email", f"{key}: must be an email address such as support@example.com"
+    if setting.rule == "https_url":
+        try:
+            url = urlsplit(value)
+            valid = (url.scheme == "https" and bool(url.hostname) and "@" not in url.netloc
+                     and not any(c.isspace() or c in '<>"\'\\' for c in value))
+            _ = url.port
+        except ValueError:
+            valid = False
+        if not valid:
+            return "invalid_url", f"{key}: must be an HTTPS URL without credentials"
+    if setting.rule == "hex_color" and not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        return "invalid_color", f"{key}: must be a six-digit hex color"
     return None
 
 
@@ -150,10 +168,10 @@ def list_settings() -> list[dict]:
 
 
 def ui_settings() -> dict:
-    """The public texts for the chat page: ui keys only, as {key: value}."""
+    """The public chat texts and store display name only, as {key: value}."""
     with connect() as conn:
         rows = conn.execute(
-            "SELECT key, value FROM settings WHERE kind = 'ui' AND key = ANY(%s)",
+            "SELECT key, value FROM settings WHERE (kind = 'ui' AND key = ANY(%s)) OR (key = 'store_name' AND kind = 'store')",
             (list(UI_KEYS),),
         ).fetchall()
     return dict(rows)

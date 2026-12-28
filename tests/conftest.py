@@ -65,7 +65,7 @@ def migrate(test_db):
     (first: rows left at an old revision may block the upgrade) and the DB is back at head."""
     yield _run_alembic
     with psycopg.connect(**_params(test_db), autocommit=True) as conn:
-        conn.execute("TRUNCATE documents, document_chunks")
+        conn.execute("TRUNCATE documents, document_chunks CASCADE")
     _run_alembic(command.upgrade, "head")
     # pooled connections remember the vector type of the schema they first saw
     close_pools()
@@ -95,7 +95,7 @@ def _connect(dbname):
 def db(test_db):
     """Autocommit connection to the empty test DB (documents and chunks truncated)."""
     conn = _connect(test_db)
-    conn.execute("TRUNCATE documents, document_chunks RESTART IDENTITY")
+    conn.execute("TRUNCATE documents, document_chunks RESTART IDENTITY CASCADE")
     yield conn
     conn.close()
 

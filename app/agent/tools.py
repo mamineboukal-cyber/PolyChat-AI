@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 search_declaration = ToolSpec(
     name="search_documents",
     description=(
-        "Search MoroccoTech's documents (products, prices, stock, colors, warranty, "
+        "Search the store's documents (products, prices, stock, colors, warranty, "
         "delivery, returns, payment, FAQ). Returns the most relevant text chunks."
     ),
     parameters={
@@ -31,7 +31,7 @@ search_declaration = ToolSpec(
 lookup_declaration = ToolSpec(
     name="lookup_products",
     description=(
-        "Look up MoroccoTech's product catalog. Returns the matching products with their "
+        "Look up the store's product catalog. Returns the matching products with their "
         "price, stock, color, warranty and description, or, when nothing matches, the "
         "categories the store sells. Use 'all' for the whole catalog."
     ),

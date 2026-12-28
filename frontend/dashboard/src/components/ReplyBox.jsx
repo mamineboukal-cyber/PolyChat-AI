@@ -10,11 +10,12 @@ export const REPLY_MAX_LENGTH = 2000; // the server's limit for a message
 
 // A message to the customer, sent as the support team. No confirmation. The text stays
 // when the server refuses it; on success it is cleared and `onSent` reloads the page.
-export default function ReplyBox({ conversationId, onSent, inputRef }) {
+export default function ReplyBox({ conversationId, onSent, inputRef, suggestion }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(false);
+  const [usedSuggestion, setUsedSuggestion] = useState(null);
   const busy = useRef(false);
   const fieldId = useId();
   const n = serverLength(text);
@@ -53,6 +54,14 @@ export default function ReplyBox({ conversationId, onSent, inputRef }) {
         </span>
         </div>
       </div>
+      {suggestion && suggestion !== usedSuggestion && <div className="reply-suggestion">
+        <p>AI draft ready for review.</p>
+        <button className="btn btn--small" type="button" disabled={sending} onClick={() => {
+          setText(previous => previous.trim() ? previous + "\n\n" + suggestion.text : suggestion.text);
+          setUsedSuggestion(suggestion);
+        }}>{text.trim() ? "Append draft" : "Insert draft"}</button>
+        <button className="btn btn--small" type="button" onClick={() => setUsedSuggestion(suggestion)}>Dismiss</button>
+      </div>}
       <div className="actions-row">
         <button type="button" className="btn btn--primary" onClick={send} disabled={sending || !text.trim() || over}>
           {sending ? T.sending : T.send} <Icon name="send" size={16} />

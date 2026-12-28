@@ -246,3 +246,21 @@ def test_failed_grades_are_graded_again_and_the_new_line_wins(tmp_path):
     assert run_ragas.read_jsonl(scores)["en-02"]["faithfulness"] == 1.0
     run_ragas.run_scores(0, answers=answers, out=scores, metrics=metrics)
     assert metrics["faithfulness"].calls == 1  # nothing left to grade
+
+
+def test_coverage_reports_unanswered_and_failed_metrics_per_language():
+    items = [dict(id="a",lang="darija_ar",case="answer"),
+             dict(id="b",lang="darija_latin",case="answer"),
+             dict(id="c",lang="darija_latin",case="handoff")]
+    answers = {"a": dict(kind="normal",route_ok=True,contexts=["text"]),
+               "b": dict(kind="error",route_ok=False)}
+    scores = {"a": {metric: (0.8 if metric == "faithfulness" else math.nan)
+                     for metric in run_ragas.METRICS}}
+    coverage = run_ragas.coverage(items, answers, scores)
+    assert coverage["darija_ar"]["answered"] == 1
+    assert coverage["darija_ar"]["metrics"]["faithfulness"] == (1, 1)
+    assert coverage["darija_ar"]["metrics"]["factual_correctness"] == (0, 1)
+    assert coverage["darija_latin"]["answered"] == 0
+    assert coverage["darija_latin"]["errors"] == 1
+    assert coverage["all"]["expected"] == 3
+    assert coverage["all"]["metrics"]["answer_relevancy"] == (0, 2)

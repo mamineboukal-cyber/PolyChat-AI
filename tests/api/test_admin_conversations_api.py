@@ -428,3 +428,40 @@ def test_each_inquiry_has_its_own_window(memory_db):
         (f"m{i}", i == 4) for i in range(1, 8)]
     by_conv = {i["conversation_id"]: i for i in (first, second)}
     assert shown(by_conv[other_cid]) == [("m0", False), ("m1", False), ("m2", True)]
+
+
+def test_ticket_workflow_changes_are_independent_and_resolution_is_idempotent(memory_db):
+    cid = conversation(memory_db, None, [("user", "hello")])
+    url = f"/admin/conversations/{cid}"
+    first = client.patch(url + "/workflow", json={"priority": "urgent", "ticket_status": "resolved"})
+    assert first.status_code == 200, first.text
+    resolved = first.json()["resolved_at"]
+    assert resolved
+    assert client.patch(url + "/workflow", json={"ticket_status": "resolved"}).json()["resolved_at"] == resolved
+    detail = client.get(url).json()
+    assert detail["mode"] == "bot" and detail["ticket_status"] == "resolved"
+    assert detail["priority"] == "urgent"
+    filtered = client.get("/admin/conversations?priority=urgent&ticket_status=resolved&sort=priority").json()
+    assert [row["id"] for row in filtered["conversations"]] == [cid]
+    client.post(url + "/messages", json={"text": "support reply"})
+    client.post(url + "/return-to-bot")
+    assert client.get(url).json()["resolved_at"] == resolved
+    reopened = client.patch(url + "/workflow", json={"ticket_status": "pending"}).json()
+    assert reopened["resolved_at"] is None and reopened["ticket_status"] == "pending"
+    assert client.patch(url + "/workflow", json={"priority": "bad"}).status_code == 422
+    assert client.patch(url + "/workflow", json={}).status_code == 422
+
+
+def test_draft_preview_is_thread_local_and_read_only(memory_db, monkeypatch):
+    from app.agent import handoff_draft
+    from app.agent.results import AnswerResult
+
+    cid = conversation(memory_db, None, [("user", "help@example.com"), ("assistant", "handoff", "handoff")])
+    conversation(memory_db, None, [("user", "other thread secret")])
+    before = snapshot(memory_db)
+    monkeypatch.setattr(handoff_draft, "respond", lambda question, history:
+                        AnswerResult(question + str(history)))
+    response = client.post(f"/admin/conversations/{cid}/draft")
+    assert response.status_code == 200, response.text
+    assert response.json()["reply"] == "[email][]"
+    assert snapshot(memory_db) == before

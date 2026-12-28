@@ -4,6 +4,8 @@
 // its key as label, as a one-line box, and with the API's max_length.
 // rows: the starting height of a long text; the box grows with its content.
 export const SETTING_FIELDS = {
+  logo_url: { multiline: false },
+  primary_color: { multiline: false },
   bot_name: { multiline: false },
   welcome_message: { multiline: true, rows: 2 },
   handoff_notice: { multiline: true, rows: 2 },

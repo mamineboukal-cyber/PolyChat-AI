@@ -1,7 +1,9 @@
 import { useRef, useSyncExternalStore } from "react";
+import {safeLogo, brandStyle} from "../../../shared/brand";
 import Icon from "../../../shared/Icon";
 import ThemeToggle from "../../../shared/ThemeToggle";
-import STRINGS from "../strings";
+import DEFAULT from "../strings";
+import { useLocale } from "../locale";
 import MessageList from "./MessageList";
 import ModeBanner from "./ModeBanner";
 import Composer from "./Composer";
@@ -17,7 +19,8 @@ function watchConnection(update) {
   };
 }
 
-export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRetry, onRate, onNewChat, onClose, texts = FALLBACK_TEXTS }) {
+export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRetry, onRate, onNewChat, onClose, texts = FALLBACK_TEXTS, languageControl }) {
+  const { strings: STRINGS } = useLocale();
   const inputRef = useRef(null);
   const connected = useSyncExternalStore(watchConnection, () => navigator.onLine);
   const last = messages.at(-1);
@@ -30,12 +33,12 @@ export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRe
   }
 
   return (
-    <section className="card card-chat" aria-label={STRINGS.title}>
+    <section className="card card-chat" aria-label={STRINGS.title} style={brandStyle(texts.primaryColor)}>
       <header className="chat-header">
-        <img className="avatar" src="/brand/polychat-icon.svg" alt={onClose ? STRINGS.title : ""} />
+        <img className="avatar" src={safeLogo(texts.logoUrl) ?? "/brand/polychat-icon.svg"} referrerPolicy="no-referrer" alt={onClose ? STRINGS.title : ""} />
         <div className="chat-header-text">
           <h2 dir="auto">{texts.botName}</h2>
-          <p>{STRINGS.botTagline}</p>
+          <p dir="auto">{STRINGS.brand(texts.storeName ?? "MoroccoTech")}</p>
         </div>
         {mode === "bot" && (available || waiting) && (
           <span className={waiting ? "presence busy" : "presence"} aria-hidden="true">
@@ -44,7 +47,7 @@ export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRe
         )}
         {onClose && (
           <>
-            <ThemeToggle />
+            {languageControl}<ThemeToggle />
             <button className="new-chat-button" onClick={onNewChat} aria-label={STRINGS.newChat} title={STRINGS.newChat}>
               <Icon name="plus" />
             </button>

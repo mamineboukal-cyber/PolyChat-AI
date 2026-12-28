@@ -4,9 +4,11 @@ import Message from "./Message";
 import ErrorNotice from "./ErrorNotice";
 import TypingIndicator from "./TypingIndicator";
 import { FALLBACK_TEXTS } from "../useSettings";
-import STRINGS from "../strings";
+import DEFAULT from "../strings";
+import { useLocale } from "../locale";
 
 export default function MessageList({ messages, waiting, onRetry, onRate, onSend, mode, texts = FALLBACK_TEXTS }) {
+  const { strings: STRINGS } = useLocale();
   const scroll = useRef(null);
   const pinned = useRef(true);
   const [restored] = useState(() => new Set(messages.map(message => message.id)));
@@ -44,7 +46,7 @@ export default function MessageList({ messages, waiting, onRetry, onRate, onSend
     <div className="message-scroll" ref={scroll} onScroll={rememberPosition}>
       {(welcome || leaving) && (
         <div className={welcome ? "intro" : "intro collapsing"} inert={!welcome}>
-          <Welcome welcome={texts.welcome} onSend={onSend} />
+          <Welcome welcome={texts.welcome} storeName={texts.storeName} onSend={onSend} />
         </div>
       )}
       <ol className="message-list" role="log" aria-live="polite">
@@ -60,7 +62,7 @@ export default function MessageList({ messages, waiting, onRetry, onRate, onSend
               />
             );
           return (
-            <Message key={message.id} restored={restored.has(message.id)} message={message} botName={texts.botName} welcome={texts.welcome} onRate={onRate} />
+            <Message key={message.id} restored={restored.has(message.id)} message={message} botName={texts.botName} logoUrl={texts.logoUrl} welcome={texts.welcome} onRate={onRate} />
           );
         })}
       </ol>

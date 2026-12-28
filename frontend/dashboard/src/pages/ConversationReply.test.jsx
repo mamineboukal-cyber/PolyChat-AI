@@ -110,7 +110,7 @@ describe("refresh", () => {
     const box = await screen.findByLabelText("Your message");
     await userEvent.type(box, "draft", { delay: null });
     await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(await screen.findByText("late news")).toBeInTheDocument();
+    expect(await screen.findByText("late news", { selector: ".message__text" })).toBeInTheDocument();
     expect(box).toHaveValue("draft");
     expect(screen.queryByText("Loading the conversation…")).not.toBeInTheDocument();
     const n = s.count(GET);
@@ -126,9 +126,9 @@ describe("refresh", () => {
     server({ [GET]: [json(200, detail("bot")), json(500, { detail: "boom" })] });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderRoute("/conversations/40");
-    await screen.findByText("hello");
+    await screen.findByText("hello", { selector: ".message__text" });
     await act(async () => { vi.advanceTimersByTime(5000); });
-    expect(screen.getByText("hello")).toBeInTheDocument();
+    expect(screen.getByText("hello", { selector: ".message__text" })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

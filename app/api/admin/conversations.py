@@ -1,11 +1,17 @@
 """Visitors and conversations, and the team's message and return-to-bot write."""
-from fastapi import APIRouter, Query
+import os
+from typing import Literal
+
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
+from app.agent.handoff_draft import preview
 from app.api.admin.common import DetailErrorRoute, _error
+from app.core.limits import limiter
 from app.services import admin_conversations, handoff
 
 router = APIRouter(route_class=DetailErrorRoute)
+DRAFT_RATE_LIMIT = os.getenv("DRAFT_RATE_LIMIT") or "10/minute"
 
 
 @router.get("/visitors")
@@ -48,12 +54,15 @@ def conversation_detail(conversation_id: str):
 
 @router.get("/conversations")
 def list_conversations(mode: str | None = Query(None), limit: int = Query(20, ge=1, le=100),
-                       offset: int = Query(0, ge=0), q: str = Query("", max_length=200)):
+                       offset: int = Query(0, ge=0), q: str = Query("", max_length=200),
+                       priority: Literal["normal", "urgent"] | None = None,
+                       ticket_status: Literal["open", "pending", "resolved"] | None = None,
+                       sort: Literal["waiting", "priority", "recent", "oldest"] = "waiting"):
     """Search message text, prioritizing conversations waiting for a human."""
     if mode is not None and mode not in handoff.MODES:
         return _error(422, f"invalid request: mode: must be one of {', '.join(handoff.MODES)}")
     try:
-        return admin_conversations.list_conversations(mode, limit, offset, q.strip())
+        return admin_conversations.list_conversations(mode, limit, offset, q.strip(), priority, ticket_status, sort)
     except Exception as e:
         return _error(500, f"could not list the conversations: {type(e).__name__}: {e}")
 
@@ -117,3 +126,39 @@ def mark_inquiry_answered(conversation_id: str, inquiry_id: str):
     except Exception as e:
         return _error(500, f"could not mark the inquiry answered: {type(e).__name__}: {e}")
     return done if done is not None else not_found
+
+
+class WorkflowUpdate(BaseModel):
+    priority: Literal["normal", "urgent"] | None = None
+    ticket_status: Literal["open", "pending", "resolved"] | None = None
+
+
+@router.patch("/conversations/{conversation_id}/workflow")
+def change_workflow(conversation_id: str, body: WorkflowUpdate):
+    """Change ticket workflow without changing bot/human mode."""
+    not_found = _error(404, f"conversation {conversation_id} not found")
+    cid = _conversation_id(conversation_id)
+    if cid is None:
+        return not_found
+    if body.priority is None and body.ticket_status is None:
+        return _error(422, "Select a priority or ticket status")
+    try:
+        done = admin_conversations.update_workflow(cid, body.priority, body.ticket_status)
+    except Exception:
+        return _error(500, "Could not change ticket workflow")
+    return done if done is not None else not_found
+
+
+@router.post("/conversations/{conversation_id}/draft")
+@limiter.limit(DRAFT_RATE_LIMIT)
+def draft_reply(request: Request, conversation_id: str):
+    """Generate a preview from the current thread. Does not send or alter any message."""
+    not_found = _error(404, f"conversation {conversation_id} not found")
+    cid = _conversation_id(conversation_id)
+    if cid is None:
+        return not_found
+    try:
+        found = admin_conversations.conversation_detail(cid)
+    except Exception:
+        return _error(500, "Could not read conversation")
+    return preview(found["messages"]) if found is not None else not_found

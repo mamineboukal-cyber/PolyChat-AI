@@ -1,8 +1,10 @@
-import STRINGS from "../strings";
+import DEFAULT from "../strings";
+import { useLocale } from "../locale";
 
 // Shown when the server could not be reached. Never shows technical details.
 // `text` is the error_message setting (the same text as the server's own error replies).
-export default function ErrorNotice({ text = STRINGS.errorText, onRetry }) {
+export default function ErrorNotice({ text = DEFAULT.errorText, onRetry }) {
+  const { strings: STRINGS } = useLocale();
   return (
     <li className="error-notice" role="alert">
       <p>{text}</p>

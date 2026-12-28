@@ -1,6 +1,7 @@
 import Icon from "../../../shared/Icon";
 import { useEffect, useRef, useState } from "react";
-import STRINGS from "../strings";
+import DEFAULT from "../strings";
+import { useLocale } from "../locale";
 
 export const MAX_LENGTH = 2000; // same limit as the server
 const COUNTER_FROM = 1800;
@@ -9,6 +10,7 @@ const COUNTER_FROM = 1800;
 // with the text (up to a few lines, see CSS), and calls onSend with the
 // trimmed text. Enter sends, Shift+Enter makes a new line.
 export default function Composer({ disabled, onSend, botName, inputRef: externalRef }) {
+  const { strings: STRINGS } = useLocale();
   const [text, setText] = useState("");
   const localRef = useRef(null);
   const inputRef = externalRef ?? localRef;
@@ -54,7 +56,7 @@ export default function Composer({ disabled, onSend, botName, inputRef: external
         dir="auto"
         maxLength={MAX_LENGTH}
         value={text}
-        placeholder={botName ? `Message ${botName}…` : STRINGS.inputPlaceholder}
+        placeholder={botName ? STRINGS.message(botName) : STRINGS.inputPlaceholder}
         aria-label={STRINGS.inputLabel}
         onChange={(event) => {
           setText(event.target.value);

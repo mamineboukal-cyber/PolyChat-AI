@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import STRINGS from "./strings";
+import { useEffect, useRef, useState } from "react";
+import {LocaleContext, localized, LanguageSelect} from "./locale";
 import useChat from "./useChat";
 import useSettings from "./useSettings";
 import { isEmbedded, notifyParent } from "./embed";
@@ -11,7 +11,10 @@ import "./styles/app.css";
 export default function App() {
   const chat = useChat();
   // the admin's texts when they arrive; the page's own texts until then
-  const texts = useSettings();
+  const [language,setLanguage] = useState(() => {try {const l=localStorage.getItem("polychat-language"); return ["en","fr","ar","darija"].includes(l) ? l : "en";} catch {return "en";}});
+  const STRINGS=localized(language);
+  const texts = useSettings(STRINGS);
+  const languageControl = <LanguageSelect value={language} onChange={value=>{setLanguage(value);try{localStorage.setItem("polychat-language",value);}catch{}}}/>;
   const embedded = useRef(isEmbedded()).current;
 
   useEmbedEvents(embedded, chat.messages);
@@ -27,16 +30,17 @@ export default function App() {
       onNewChat={chat.newChat}
       onClose={embedded ? () => notifyParent("close") : undefined}
       texts={texts}
+      languageControl={embedded ? languageControl : undefined}
     />
   );
 
   return (
-    <div className={embedded ? "page page-embed" : "page"} dir={STRINGS.dir} lang={STRINGS.locale}>
+    <LocaleContext.Provider value={{strings:STRINGS}}><div className={embedded ? "page page-embed" : "page"} dir={STRINGS.dir} lang={STRINGS.locale}>
       {!embedded && (
         <header className="topbar">
           <h1><img src="/brand/polychat-logo.svg" alt={STRINGS.title} /></h1>
           <div className="topbar-actions">
-            <ThemeToggle />
+            {languageControl}<ThemeToggle />
             <button className="new-chat-button" onClick={chat.newChat}>
               <Icon name="plus" /> {STRINGS.newChat}
             </button>
@@ -44,7 +48,7 @@ export default function App() {
         </header>
       )}
       <main className="workspace">{card}</main>
-    </div>
+    </div></LocaleContext.Provider>
   );
 }
 
