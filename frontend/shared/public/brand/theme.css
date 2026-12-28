@@ -10,6 +10,13 @@
   --caption: #666672;
   --primary: #6934ce;
   --primary-hover: #5225aa;
+  --primary-text: var(--primary-hover);
+  --primary-display: var(--primary);
+  --focus-ring: var(--primary);
+  --sidebar-surface: #fcfbff;
+  --error-surface: #fff1f2;
+  --error-text: #9f1239;
+  --error-button: #9f1239;
   --selection: #f0ebfc;
   --secondary: #117866;
   --accent: #b05d10;
@@ -18,11 +25,12 @@
   --panel-shadow: 0 2px 4px rgb(20 20 30 / 4%);
   --feedback: 140ms ease-out;
   font-variant-numeric: tabular-nums;
+  color-scheme: light;
 }
 button, a {
   transition: background-color var(--feedback), color var(--feedback), border-color var(--feedback);
 }
-:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 button svg, nav svg { flex-shrink: 0; }
 h1, h2, h3, strong, b { font-weight: 600; }
 
@@ -54,4 +62,48 @@ h1, h2, h3, strong, b { font-weight: 600; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Dark mode changes semantic colours, not the layout or the brand identity. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --light: #111019;
+  --surface: #1c1a26;
+  --subtle: #262332;
+  --divider: #3c394b;
+  --dark: #f2eff8;
+  --body-text: #c4becf;
+  --caption: #aaa3b7;
+  --primary: #7542d8;
+  --primary-hover: #6834c5;
+  --primary-text: #c9b5ff;
+  --primary-display: #bda3ff;
+  --focus-ring: #bda3ff;
+  --selection: #34264d;
+  --secondary: #65d6bd;
+  --accent: #f4bd75;
+  --sidebar-surface: #181621;
+  --panel-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  --error-surface: #44232e;
+  --error-text: #ffb3c3;
+  --error-button: #a82148;
+}
+
+.theme-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: var(--control-radius);
+  border: 1px solid var(--divider);
+  background: var(--surface);
+  color: var(--body-text);
+}
+.theme-toggle:hover {
+  background: var(--selection);
+  color: var(--primary-text);
+}
+:root[data-theme="dark"] img[src="/brand/polychat-logo.svg"] {
+  content: url("/brand/polychat-logo-dark.svg");
 }

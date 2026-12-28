@@ -1,5 +1,7 @@
 // Small line icons (24×24, drawn with the current text colour).
 const PATHS = {
+  moon: "M20.5 14.5A8.8 8.8 0 0 1 9.5 3.5 8.8 8.8 0 1 0 20.5 14.5Z",
+  sun: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
   plus: "M12 5v14M5 12h14",
   send: "M12 19V5M5 12l7-7 7 7",
