@@ -1,7 +1,7 @@
 """The Gemini adapter (app/agent/providers/gemini.py) sends exactly what the agent sent
 before providers existed. The expected objects below are the hand-written google-genai
 declarations and configs of the old code (tools.py, prompts.py, admin_answers.py),
-copied here so the conversion is compared with them. The SDK client is mocked: nothing
+copied here so the conversion is compared with them (store descriptions generalized for merchant branding). The SDK client is mocked: nothing
 reaches Gemini."""
 from types import SimpleNamespace
 
@@ -21,7 +21,7 @@ OLD_DECLARATIONS = [
     types.FunctionDeclaration(
         name="lookup_products",
         description=(
-            "Look up MoroccoTech's product catalog. Returns the matching products with "
+            "Look up the store's product catalog. Returns the matching products with "
             "their price, stock, color, warranty and description, or, when nothing "
             "matches, the categories the store sells. Use 'all' for the whole catalog."
         ),
@@ -38,7 +38,7 @@ OLD_DECLARATIONS = [
     types.FunctionDeclaration(
         name="search_documents",
         description=(
-            "Search MoroccoTech's documents (products, prices, stock, colors, warranty, "
+            "Search the store's documents (products, prices, stock, colors, warranty, "
             "delivery, returns, payment, FAQ). Returns the most relevant text chunks."
         ),
         parameters=types.Schema(

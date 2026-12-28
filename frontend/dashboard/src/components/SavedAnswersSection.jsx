@@ -8,6 +8,7 @@ import useRequest from "../useRequest";
 import EmptyState from "./EmptyState";
 import Notice from "./Notice";
 import RequestStatus from "./RequestStatus";
+import TestAnswerLink from "./TestAnswerLink";
 import { SavedAnswerActions } from "./SavedAnswerDialogs";
 
 const S = STRINGS.savedAnswers;
@@ -52,6 +53,8 @@ export default function SavedAnswersSection() {
               <td data-label={STRINGS.documents.colUpdated}><Timestamp iso={a.updated_at} /></td>
               <td className="actions">
                 <SavedAnswerActions answer={a} onChanged={changed} labelled />
+                {" "}
+                <TestAnswerLink question={a.question} />
               </td>
             </tr>
           ))}

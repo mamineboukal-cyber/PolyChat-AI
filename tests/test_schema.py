@@ -17,6 +17,7 @@ TABLES = {
     "catalog_state",
     "merchant_orders",
     "document_chunks",
+    "document_versions",
     "unanswered_questions",
     "visitors",
 }
@@ -736,7 +737,7 @@ def test_0014_goes_down_and_up(db, migrate):
 
 
 def test_0015_marks_the_old_vectors_with_the_old_model_and_goes_down_and_up(db, migrate):
-    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY CASCADE")
     migrate(command.downgrade, "0014_products")
     assert _column(db, "document_chunks", "embedding_model") is None
     _insert_document(db, "old", "b" * 64)
@@ -758,13 +759,13 @@ def test_0015_marks_the_old_vectors_with_the_old_model_and_goes_down_and_up(db, 
     migrate(command.downgrade, "0014_products")
     assert _column(db, "document_chunks", "embedding_model") is None
     migrate(command.upgrade, "head")
-    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY CASCADE")
 
 
 def test_reembedding_updates_the_chunks_of_another_model(db, monkeypatch):
     from app.retrieval import embeddings as embedding
 
-    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY CASCADE")
     _insert_document(db, "old", "c" * 64)
     db.execute(
         "INSERT INTO document_chunks (document_id, content, chunk_index, embedding, "
@@ -790,7 +791,7 @@ def test_reembedding_updates_the_chunks_of_another_model(db, monkeypatch):
         "SELECT count(*) FROM document_chunks WHERE embedding_model = %s",
         (embedding.MODEL_NAME,),
     ).fetchone() == (2,)
-    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY CASCADE")
 
 
 def test_0016_adds_the_keyword_column_and_both_indexes_and_goes_down_and_up(db, migrate):
@@ -800,7 +801,7 @@ def test_0016_adds_the_keyword_column_and_both_indexes_and_goes_down_and_up(db, 
         ).fetchall()}
 
     assert {"document_chunks_content_tsv_idx", "document_chunks_embedding_hnsw_idx"} <= indexes()
-    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY CASCADE")
     _insert_document(db, "kw", "e" * 64)
     db.execute(
         "INSERT INTO document_chunks (document_id, content, chunk_index) "
@@ -818,7 +819,7 @@ def test_0016_adds_the_keyword_column_and_both_indexes_and_goes_down_and_up(db, 
     assert db.execute(
         "SELECT content_tsv @@ to_tsquery('simple', 'paypal') FROM document_chunks"
     ).fetchone() == (True,)
-    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY CASCADE")
 
 
 # ------------------------------------------------------------ 0017: reply sources and ratings
@@ -865,7 +866,7 @@ def test_0017_adds_sources_and_ratings_and_goes_down_and_up(db, migrate):
 # ------------------------------------------------ 0020: documents.origin
 
 def test_0020_marks_existing_documents_as_uploads_and_goes_down_and_up(db, migrate):
-    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY CASCADE")
     migrate(command.downgrade, "0019_handoff_notice_text")
     assert _column(db, "documents", "origin") is None
     _insert_document(db, "old", "f" * 64)
@@ -878,4 +879,4 @@ def test_0020_marks_existing_documents_as_uploads_and_goes_down_and_up(db, migra
     migrate(command.downgrade, "0019_handoff_notice_text")
     assert _column(db, "documents", "origin") is None
     migrate(command.upgrade, "head")
-    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY CASCADE")

@@ -1,4 +1,5 @@
-import STRINGS from "../strings";
+import DEFAULT from "../strings";
+import { useLocale } from "../locale";
 
 function Parcel() {
   return (
@@ -19,10 +20,11 @@ function Parcel() {
   );
 }
 
-export function Topics({ onSend, topics = STRINGS.topics }) {
+export function Topics({ onSend, topics }) {
+  const { strings: STRINGS } = useLocale();
   return (
     <div className="topics">
-      {topics.map(({ label, question, path, color }) => (
+      {(topics ?? STRINGS.topics).map(({ label, question, path, color }) => (
         <button type="button" key={label} onClick={() => onSend(question)}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none"
             stroke={color} strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -35,12 +37,13 @@ export function Topics({ onSend, topics = STRINGS.topics }) {
   );
 }
 
-export default function Welcome({ welcome, onSend }) {
+export default function Welcome({ welcome, onSend, storeName = "MoroccoTech" }) {
+  const { strings: STRINGS } = useLocale();
   return (
     <div className="welcome">
       <div className="hero">
         <Parcel />
-        <strong>{STRINGS.welcomeTitle}</strong>
+        <strong>{STRINGS.welcome(storeName)}</strong>
         <h3 dir="auto">{welcome}</h3>
         <p>{STRINGS.intro}</p>
         <p>{STRINGS.languages}</p>

@@ -16,10 +16,13 @@ chunks (COMMON_SHARE), as scikit-learn's max_df=0.5 does: in this knowledge base
 is "the" and "and", whatever the language. A small knowledge base (fewer than
 MIN_CHUNKS_FOR_COMMON chunks) keeps every word.
 """
+import logging
 import re
 
 from app.core.db import connect
 from app.retrieval.embeddings import MODEL_NAME, embed_query
+
+log = logging.getLogger(__name__)
 
 CANDIDATES = 20
 RRF_K = 60  # the usual constant: dampens the gap between the first ranks
@@ -77,7 +80,8 @@ def search(question, limit=3):
 _SOURCE = """
     CASE WHEN c.document_id IS NOT NULL THEN 'document' ELSE 'saved_answer' END,
     coalesce(nullif(d.title, ''), d.source_name, q.question, ''),
-    1 - (c.embedding <=> %(vec)s)
+    1 - (c.embedding <=> %(vec)s),
+    d.source_name
 """
 _FROM = """
     FROM document_chunks c
@@ -86,11 +90,13 @@ _FROM = """
 """
 
 
-def search_chunks(question, limit=3):
+def search_chunks(question, limit=3, *, reranker=None, include_source_file=False):
     """search() with where each chunk comes from: dicts {id, text, score, similarity,
     kind ("document" or "saved_answer"), name}, best first. `score` is the RRF score
     that orders them; `similarity` the cosine similarity of the chunk to the question
-    (-1 to 1), easier to read on the dashboard (app/retrieval/sources.py)."""
+    (-1 to 1), easier to read on the dashboard (app/retrieval/sources.py).
+    An explicitly supplied experimental reranker receives all fused candidates; the
+    default does not rerank. include_source_file is for document-level evaluation."""
     vec = embed_query(question)
     params = {"vec": vec, "model": MODEL_NAME, "n": CANDIDATES}
     with connect() as conn:
@@ -113,11 +119,19 @@ def search_chunks(question, limit=3):
     ranked = fuse([[row[:2] for row in by_vector], [row[:2] for row in by_keyword]],
                   with_ids=True)
     hits = []
-    for chunk_id, text, score in ranked[:limit]:
-        kind, name, similarity = about[chunk_id]
+    for chunk_id, text, score in (ranked if reranker is not None else ranked[:limit]):
+        kind, name, similarity, source_file = about[chunk_id]
         hits.append({"id": chunk_id, "text": text, "score": score,
                      "similarity": None if similarity is None else float(similarity),
                      "kind": kind, "name": name})
+        if include_source_file:
+            hits[-1]["source_file"] = source_file
+    if reranker is not None:
+        try:
+            hits = reranker(question, hits)[:limit]
+        except Exception:
+            log.warning("experimental reranker failed; using baseline RRF")
+            hits = hits[:limit]
     return hits
 
 

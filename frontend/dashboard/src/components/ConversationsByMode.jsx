@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { listConversations } from "../api";
+import { listWorkflowConversations } from "../workflowApi";
+import { TicketLabels } from "./TicketWorkflow";
 import Icon from "./Icon";
 import Timestamp from "./Timestamp";
 import STRINGS from "../strings";
@@ -21,12 +22,15 @@ export default function ConversationsByMode({ selected, seen, revision }) {
   const [params] = useSearchParams();
   const mode = Object.hasOwn(filters, params.get("mode")) ? params.get("mode") : "";
   const query = params.get("q") ?? "";
+  const priority = ["normal", "urgent"].includes(params.get("priority")) ? params.get("priority") : "";
+  const status = ["open", "pending", "resolved"].includes(params.get("ticket_status")) ? params.get("ticket_status") : "";
+  const sort = ["priority", "recent", "oldest"].includes(params.get("sort")) ? params.get("sort") : "";
   const [draft, setDraft] = useState(query);
   useEffect(() => setDraft(query), [query]);
   const page = Math.max(1, Math.min(1000000, parseInt(params.get("page"), 10) || 1));
   const offset = (page - 1) * SIZE;
-  const load = () => listConversations(mode, SIZE, offset, query);
-  const key = JSON.stringify([mode, offset, query, revision]);
+  const load = () => listWorkflowConversations(mode, SIZE, offset, query, priority, status, sort);
+  const key = JSON.stringify([mode, offset, query, priority, status, sort, revision]);
   const request = useRequest(load, [key]);
   const live = useLiveRefresh(load, request.data, key);
   const data = live.data;
@@ -59,6 +63,20 @@ export default function ConversationsByMode({ selected, seen, revision }) {
           </select>
           <Link to="/conversations/visitors">Visitors</Link>
         </div>
+        <details className="workflow-filters" open={Boolean(priority || status || sort) || undefined}>
+          <summary>Ticket filters &amp; sorting</summary>
+          <div className="workflow-filter-grid">
+            <label>Status<select aria-label="Filter ticket status" value={status} onChange={e => navigate(path({ ticket_status: e.target.value, page: null }))}>
+              <option value="">All tickets</option><option value="open">Open</option><option value="pending">Pending</option><option value="resolved">Resolved</option>
+            </select></label>
+            <label>Priority<select aria-label="Filter priority" value={priority} onChange={e => navigate(path({ priority: e.target.value, page: null }))}>
+              <option value="">All priorities</option><option value="normal">Normal</option><option value="urgent">Urgent</option>
+            </select></label>
+            <label>Sort<select aria-label="Sort conversations" value={sort} onChange={e => navigate(path({ sort: e.target.value, page: null }))}>
+              <option value="">Waiting first</option><option value="priority">Urgent first</option><option value="recent">Most recent</option><option value="oldest">Oldest activity</option>
+            </select></label>
+          </div>
+        </details>
         {query && <Link className="inbox-clear" to={path({ q: null, page: null })}>Clear search</Link>}
       </header>
       <div className="inbox-rows">
@@ -81,7 +99,7 @@ export default function ConversationsByMode({ selected, seen, revision }) {
                 <Timestamp iso={row.last_message_at} />
               </span>
               <span className="inbox-preview" dir="auto">{row.preview || "No messages yet"}</span>
-              <ModeBadge mode={row.mode} />
+              <span className="inbox-badges"><ModeBadge mode={row.mode} />{row.ticket_status && <TicketLabels row={row} />}</span>
             </Link>
           );
         })}

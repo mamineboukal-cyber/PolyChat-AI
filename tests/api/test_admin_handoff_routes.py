@@ -178,7 +178,9 @@ def test_list_waiting_first_then_newest_activity_with_effective_modes(mixed):
     assert body["total"] == 6 and body["waiting_human"] == 1
     first = body["conversations"][1]
     assert set(first) == {"id", "visitor_id", "mode", "mode_updated_at", "messages",
-                          "last_message_at", "preview", "unread", "last_customer_id"}
+                          "last_message_at", "preview", "unread", "last_customer_id",
+                          "priority", "ticket_status", "resolved_at"}
+    assert (first["priority"], first["ticket_status"], first["resolved_at"]) == ("normal", "open", None)
     assert first["messages"] == 2 and first["preview"] == "two"
     assert first["visitor_id"] is None and first["mode_updated_at"] is not None
 

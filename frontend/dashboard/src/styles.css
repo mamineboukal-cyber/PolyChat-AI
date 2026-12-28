@@ -874,3 +874,5 @@ a.stat--link:focus-visible { outline: none; border-color: var(--c-focus); box-sh
 :root[data-theme="dark"] .sidebar [data-section="gaps"] { --ink: #f3b3ed; --tile: #442947; }
 :root[data-theme="dark"] .stat--link { border-color: var(--c-accent-border); }
 .login__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.chat-mock__head { border-block-end:3px solid var(--merchant-primary,transparent); }
+.chat-mock__avatar { object-fit:contain; }

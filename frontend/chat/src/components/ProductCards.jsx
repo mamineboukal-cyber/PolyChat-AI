@@ -1,4 +1,5 @@
 import "./merchant.css";
+import {useLocale} from "../locale";
 
 function safeUrl(value) {
   try {
@@ -8,15 +9,16 @@ function safeUrl(value) {
 }
 
 export default function ProductCards({ products }) {
+  const {strings:t}=useLocale();
   if (!Array.isArray(products) || !products.length) return null;
-  return <section className="merchant-products" aria-label="Related catalog products">
-    <strong>Related catalog products</strong>
-    <small>Catalog snapshot when loaded; availability may change.</small>
+  return <section className="merchant-products" aria-label={t.productTitle}>
+    <strong>{t.productTitle}</strong>
+    <small>{t.productNote}</small>
     {products.slice(0, 3).map(p => <article key={p.sku}>
       {safeUrl(p.image_url) && <img src={safeUrl(p.image_url)} alt="" referrerPolicy="no-referrer" />}
-      <span>{p.name}</span>
-      <span>{p.price_mad} MAD · {p.stock > 0 ? "In stock" : "Out of stock"}</span>
-      {safeUrl(p.product_url) && <a href={safeUrl(p.product_url)} target="_blank" rel="noreferrer noopener">View product</a>}
+      <span dir="auto">{p.name}</span>
+      <span>{t.dir === "rtl" ? <bdi dir="ltr">{p.price_mad} MAD</bdi> : `${p.price_mad} MAD`} · {p.stock > 0 ? t.inStock : t.outStock}</span>
+      {safeUrl(p.product_url) && <a href={safeUrl(p.product_url)} target="_blank" rel="noreferrer noopener">{t.view}</a>}
     </article>)}
   </section>;
 }

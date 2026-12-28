@@ -1,12 +1,10 @@
+import {safeLogo} from "../../../shared/brand";
 import Icon from "../../../shared/Icon";
-import STRINGS from "../strings";
+import DEFAULT from "../strings";
+import { useLocale } from "../locale";
 import ProductCards from "./ProductCards";
 
-const timeFormat = new Intl.DateTimeFormat(STRINGS.locale, {
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
+
 
 // One chat bubble plus a small "sender · time" line under it.
 // The text is a normal React child, so HTML in a reply is shown as text.
@@ -18,6 +16,7 @@ const timeFormat = new Intl.DateTimeFormat(STRINGS.locale, {
 // message) gets 👍 and 👎 buttons when `onRate` is given; pressing the chosen one
 // again takes the rating back.
 function Rating({ message, onRate }) {
+  const { strings: STRINGS } = useLocale();
   return (
     <>
       <span className="rating" role="group" aria-label={STRINGS.rateLabel}>
@@ -47,10 +46,14 @@ function Rating({ message, onRate }) {
   );
 }
 
-export default function Message({ message, restored, botName = STRINGS.botName, welcome = STRINGS.greeting, onRate }) {
+export default function Message({ message, restored, botName = DEFAULT.botName, welcome = DEFAULT.greeting, logoUrl, onRate }) {
+  const { strings: STRINGS } = useLocale();
+  const timeFormat = new Intl.DateTimeFormat(STRINGS.locale, {hour:"2-digit",minute:"2-digit",hour12:false});
   const fromUser = message.role === "user";
   const sender = fromUser ? STRINGS.you : message.byAdmin ? STRINGS.supportTeam : botName;
   const kind = !fromUser && (message.kind === "handoff" || message.kind === "error") ? message.kind : null;
+  const messageText = kind === "handoff" && message.text === DEFAULT.handoffNotice ? STRINGS.handoffNotice :
+    kind === "error" && message.text === "Sorry, something went wrong on our side. Please try again in a moment, or start a new chat." && STRINGS.locale !== "en" ? STRINGS.errorText : message.text;
   const ratable =
     Boolean(onRate) && !fromUser && !message.greeting && !message.byAdmin && Boolean(message.serverId) && message.kind !== "error";
 
@@ -61,11 +64,11 @@ export default function Message({ message, restored, botName = STRINGS.botName, 
       {...(kind ? { "data-kind": kind } : {})}
     >
       {!fromUser && !message.byAdmin && (
-        <img className="avatar" src="/brand/polychat-icon.svg" alt="" />
+        <img className="avatar" src={safeLogo(logoUrl) ?? "/brand/polychat-icon.svg"} referrerPolicy="no-referrer" alt="" />
       )}
       <p className="bubble" dir="auto">
         {message.greeting ? welcome : fromUser ? message.text : (
-          <span className="reply-text">{message.text}</span>
+          <span className="reply-text">{messageText}</span>
         )}
       </p>
       {!fromUser && !message.byAdmin && message.kind === "normal" && <ProductCards products={message.products} />}

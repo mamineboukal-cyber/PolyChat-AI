@@ -22,8 +22,8 @@ describe("conversations by mode", () => {
     expect(row).toHaveAttribute("href", "/conversations/7?mode=waiting_human");
     expect(row).toHaveTextContent(ROW.preview);
     expect(within(row).getByText("Waiting for a human")).toBeVisible();
-    expect(screen.getByRole("combobox")).toHaveValue("waiting_human");
-    await userEvent.selectOptions(screen.getByRole("combobox"), "");
+    expect(screen.getByRole("combobox", { name: "Conversation status" })).toHaveValue("waiting_human");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Conversation status" }), "");
     expect(router.state.location.search).toBe("");
     expect(await screen.findByText("No matching conversations")).toBeVisible();
   });
@@ -63,7 +63,7 @@ describe("conversations by mode", () => {
     await userEvent.click(await screen.findByRole("link", { name: "Next" }));
     expect(await screen.findByText(/Guest · #22/)).toBeVisible();
     expect(api.count(url + "20&q=how+much")).toBe(1);
-    await userEvent.selectOptions(screen.getByRole("combobox"), "bot");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Conversation status" }), "bot");
     expect(api.calls).toContain("GET /admin/conversations?mode=bot&limit=20&offset=0&q=how+much");
   });
 

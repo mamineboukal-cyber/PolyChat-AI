@@ -123,12 +123,22 @@ describe("upload", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("big.pdf was not uploaded: file too large: the limit is 10 MB");
   });
 
-  it("refuses several dropped files without sending anything", async () => {
-    const s = server({ "GET /admin/documents": [json(200, { documents: [] })] });
+  it("queues several dropped files sequentially and reports per-file failures", async () => {
+    let finish;
+    const s = server({
+      "GET /admin/documents": [json(200, { documents: [] })],
+      "POST /admin/upload": [() => new Promise(resolve => { finish = resolve; }),
+        json(415, { detail: "Invalid PDF" })],
+    });
     await renderLoaded();
     fireEvent.drop(screen.getByTestId("dropzone"), { dataTransfer: { files: [pdf("a.pdf"), pdf("b.pdf")] } });
-    expect(screen.getByRole("alert")).toHaveTextContent("Drop one file at a time.");
-    expect(s.count("POST /admin/upload")).toBe(0);
+    expect(await screen.findByText("b.pdf: Queued")).toBeInTheDocument();
+    expect(s.count("POST /admin/upload")).toBe(1);
+    finish(json(200, { filename:"a.pdf", status:"created", chunks:4 }));
+    expect(await screen.findByText("b.pdf: Failed")).toBeInTheDocument();
+    expect(screen.getByText("a.pdf: created")).toBeInTheDocument();
+    expect(screen.getByText("Upload progress: 2 / 2 finished")).toBeInTheDocument();
+    expect(s.count("POST /admin/upload")).toBe(2);
   });
 });
 
@@ -183,5 +193,28 @@ describe("delete", () => {
     const dialog = screen.getByRole("alertdialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Could not delete: document 1 not found");
+  });
+});
+
+describe("inspection and history", () => {
+  it("shows indexed chunks and only restores after explicit confirmation", async () => {
+    const chunks = {document:{id:1,name:"faq.md",title:"FAQ",category:"faq"}, total:1,limit:20,offset:0,chunks:[{id:4,chunk_index:0,content:"Current policy",truncated:false}]};
+    const history = {retention:20,versions:[{id:9,title:"FAQ",origin:"seed",archived_at:"2026-12-01T00:00:00Z",preview:"Old policy",truncated:false}]};
+    const s = server({
+      "GET /admin/documents":[json(200,{documents:[FAQ]})],
+      "GET /admin/documents/1/chunks?search=&offset=0&limit=20":[json(200,chunks)],
+      "GET /admin/documents/1/versions":[json(200,history)],
+      "POST /admin/documents/1/versions/9/restore":[json(200,{status:"restored",chunks:3})],
+    });
+    await renderLoaded();
+    await userEvent.click(screen.getByRole("button",{name:"Inspect faq.md"}));
+    expect(await screen.findByText("Current policy")).toBeInTheDocument();
+    expect(await screen.findByText("Old policy")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button",{name:"Restore revision 9"}));
+    expect(s.count("POST /admin/documents/1/versions/9/restore")).toBe(0);
+    const dialog = screen.getByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button",{name:"Restore revision"}));
+    expect(await screen.findByText("Restored revision. 3 chunks rebuilt.")).toBeInTheDocument();
+    expect(s.count("POST /admin/documents/1/versions/9/restore")).toBe(1);
   });
 });

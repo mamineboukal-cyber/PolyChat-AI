@@ -425,3 +425,11 @@ html.embed #root { block-size: 100%; }
   .topbar-actions { gap: 4px; }
   .page-embed .chat-header .presence { display: none; }
 }
+.language-select { font: inherit; font-size:.8rem; color:var(--dark); background:var(--surface); border:1px solid var(--divider); border-radius:var(--control-radius); padding:7px; max-width:100%; }
+.parcel { right:auto; inset-inline-end:0; }
+[dir="rtl"] .message-bot .bubble { border-radius:16px 4px 16px 16px; }
+[dir="rtl"] .message-user .bubble { border-radius:4px 16px 16px 16px; }
+@media(max-width:600px) { .topbar-actions,.chat-header { flex-wrap:wrap; } .topbar img { width:96px; } .hero h3,.hero strong {padding-right:0;padding-inline-end:76px;} }
+.card-chat .send-button:not(:disabled) { background:var(--merchant-primary,var(--primary)); }
+.card-chat .message-user .bubble { background:var(--merchant-primary,linear-gradient(110deg,#7839e6,var(--primary))); }
+.card-chat .avatar { object-fit:contain; }

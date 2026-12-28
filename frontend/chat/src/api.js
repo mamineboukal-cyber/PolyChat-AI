@@ -88,6 +88,9 @@ export async function sendMessage(message, sessionId, visitorId = null) {
 // The texts the admin can edit. Only non-empty strings are kept: anything
 // else falls back to the page's own text. Gives up after `timeoutMs`.
 const SETTING_KEYS = {
+  store_name:"storeName",
+  logo_url:"logoUrl",
+  primary_color:"primaryColor",
   bot_name: "botName",
   welcome_message: "welcome",
   handoff_notice: "handoffNotice",

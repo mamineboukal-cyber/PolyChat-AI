@@ -283,6 +283,21 @@ The full list is in `.env.example`.
 
 All four merchant workflows are available in the dashboard; product cards and the private tracking form are also available in the customer widget. A single installation remains a single merchant. Multi-tenant isolation and third-party store/carrier integrations are future work.
 
+## Support operations and answer quality
+
+- **Ticket workflow:** status (open, pending, resolved) and priority are explicit team actions, separate from the conversation's bot/human mode. The inbox filters and sorts by both. A handoff brief shows actual thread excerpts and an optional reviewed draft; nothing is sent automatically.
+- **Knowledge improvement:** each gap has a direct next action. Open an inquiry or inspect its customer conversation; test an existing question or approved answer in the isolated Playground. Repeating the same test compares the two actual replies, outcome, sources and elapsed time, not an invented quality score.
+- **Document library:** upload a batch sequentially with per-file results; inspect text chunks and search within a document. The most recent 20 prior indexed-text revisions are archived before changes. A confirmed restore rebuilds embeddings atomically, protects the restored version from seed refresh, and leaves the processed PDF on disk unchanged. Explicit deletion removes history; the original seed-file behavior still applies.
+- **Customer appearance:** select English, French, Arabic or Moroccan Darija; controls, starters and recovery UI are localized, RTL flows naturally and the choice is saved locally. Merchant-provided copy is preserved. Configure the store display name, optional HTTPS logo and accessible brand color in Settings, with a visual preview.
+- **Support analytics:** Reports includes rolling 7/30/90-day metrics computed from recorded events. Containment is a conservative proxy (not proven resolution), handoff response time includes only responded handoffs, resolution time includes explicitly resolved tickets, and CSAT shows denominator counts. Knowledge-gap themes reuse the existing gap rules without model calls.
+- **RAG quality:** the existing RRF behavior remains default. An experimental deterministic reranker can be compared on paired source-level retrieval metrics, including Arabic-script and Latin-script Darija. Run the real benchmark only with a migrated and indexed database; RAGAS requires a configured model/judge. Results and per-language coverage are reported without claiming unmeasured quality.
+
+```bash
+python -m evaluation.retrieval_benchmark
+python -m evaluation.run_ragas all --results-dir evaluation/results/refine-core
+python -m evaluation.run_ragas summary --results-dir evaluation/results/refine-core
+```
+
 ## Embed the widget
 
 A store adds the chat to its own site with one line, before `</body>`:

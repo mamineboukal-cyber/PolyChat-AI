@@ -40,6 +40,9 @@ describe("answer flow", () => {
     expect(s.body(ANSWER)).toEqual({ text: "Yes, the PS5 arrives next week." });
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     await waitFor(() => expect(s.count(DETAIL)).toBe(2));
+    const testLink = screen.getByRole("link", { name: "Test answer" });
+    expect(testLink).toHaveAttribute("href", "/playground");
+    expect(s.count("POST /admin/playground")).toBe(0);
     // reloaded: nobody waits any more, the result stays on screen
     expect(await screen.findByText("No customer is waiting on this question, so there is nothing to send.")).toBeInTheDocument();
     expect(screen.getByText("Delivered to 1 of 1 waiting customer.")).toBeInTheDocument();

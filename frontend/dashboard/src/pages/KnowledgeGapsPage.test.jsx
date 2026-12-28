@@ -61,6 +61,21 @@ describe("knowledge gaps", () => {
     expect(within(second).queryByRole("link", { name: "Open the inquiry" })).not.toBeInTheDocument();
   });
 
+  it("prioritizes fixing linked inquiries and inspecting feedback-only conversations", async () => {
+    const api = server({ [URL30]: [json(200, GAPS)] });
+    const { router } = renderRoute("/knowledge-gaps");
+    const list = await screen.findByRole("list", { name: "Knowledge gaps" });
+    const [first, second] = list.children;
+    expect(within(first).getByText("Next step: answer or review the linked inquiry.")).toBeInTheDocument();
+    expect(within(second).getByRole("link", { name: "Inspect conversation" })).toHaveAttribute("href", "/conversations/42");
+    await userEvent.click(within(second).getByRole("link", { name: "Test answer" }));
+    expect(await screen.findByLabelText("Question")).toHaveValue("refund on a gift?");
+    expect(router.state.location.pathname).toBe("/playground");
+    expect(router.state.location.search).toBe("");
+    expect(api.count(URL30)).toBe(1);
+    expect(api.calls.filter((call) => call.startsWith("POST "))).toEqual([]);
+  });
+
   it("says what each number counts: customer messages, then conversations", async () => {
     server({ [URL30]: [json(200, GAPS)] });
     renderRoute("/knowledge-gaps");

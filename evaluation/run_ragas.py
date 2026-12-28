@@ -314,27 +314,85 @@ def summarize(scores):
     return "\n".join(lines)
 
 
+def coverage(items, answers, scores):
+    """Explicit success, error, route and metric coverage for every selected language.
+
+    A missing reply is not a failed score; unknown metric values stay absent.
+    Faithfulness is not applicable when a completed reply retrieved no context.
+    """
+    output = {}
+    for lang in LANGS + ("all",):
+        group = [i for i in items if lang == "all" or i["lang"] == lang]
+        complete = [i for i in group if answers.get(i["id"], {}).get("kind") not in (None, "error")]
+        row = {"expected": len(group), "answered": len(complete),
+               "errors": sum(answers.get(i["id"], {}).get("kind") == "error" for i in group),
+               "route_ok": sum(bool(answers[i["id"]].get("route_ok")) for i in complete),
+               "metrics": {}}
+        for metric in METRICS:
+            applicable = [i for i in group if i["case"] in GRADED_CASES
+                          and not (metric == "faithfulness" and i in complete
+                                   and not answers[i["id"]].get("contexts"))]
+            measured = 0
+            for i in applicable:
+                if i not in complete:
+                    continue
+                value = scores.get(i["id"], {}).get(metric)
+                measured += isinstance(value, (int, float)) and math.isfinite(value)
+            row["metrics"][metric] = (measured, len(applicable))
+        output[lang] = row
+    return output
+
+
+def coverage_table(report):
+    lines = ["| language | questions | answered | errors | correct route | "
+             + " | ".join(METRICS) + " |",
+             "|" + "---|" * (len(METRICS) + 5)]
+    for lang, row in report.items():
+        counts = [f"{got}/{expected}" for got, expected in row["metrics"].values()]
+        lines.append(f"| {lang} | {row['expected']} | {row['answered']} | {row['errors']} | "
+                     f"{row['route_ok']}/{row['expected']} | " + " | ".join(counts) + " |")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("step", nargs="?", choices=("answer", "score", "all"), default="all")
+    parser.add_argument("step", nargs="?", choices=("answer", "score", "all", "summary"), default="all")
     parser.add_argument("--lang", choices=LANGS, help="only this language")
     parser.add_argument("--limit", type=int, help="only the first N questions")
     parser.add_argument("--delay", type=float, default=4.0,
                         help="seconds between two questions (free tier: keep a few)")
+    parser.add_argument("--results-dir", type=Path, default=RESULTS,
+                        help="separate output directory for a new model or configuration")
     args = parser.parse_args(argv)
 
     from dotenv import load_dotenv
     load_dotenv()
     items = select(load_dataset(), args.lang, args.limit)
+    answers_path = args.results_dir / "answers.jsonl"
+    scores_path = args.results_dir / "scores.jsonl"
+    summary_path = args.results_dir / "summary.md"
     if args.step in ("answer", "all"):
+        from app.agent.llm import llm_settings
+        try:
+            llm_settings()
+        except Exception as error:
+            parser.exit(2, f"Answer evaluation unavailable: {error}\n")
+        if not os.getenv("DATABASE_NAME") or not os.getenv("DATABASE_HOST"):
+            parser.exit(2, "Answer evaluation unavailable: configure database.\n")
         from app.agent.respond import respond
-        run_answers(items, respond, args.delay)
+        run_answers(items, respond, args.delay, out=answers_path)
     if args.step in ("score", "all"):
-        run_scores(args.delay, ids={item["id"] for item in items})
-    table = summarize(read_jsonl(SCORES))
-    SUMMARY.parent.mkdir(parents=True, exist_ok=True)
-    SUMMARY.write_text(table + "\n", encoding="utf-8")
-    print("\n" + table + f"\n\nsaved: {SUMMARY.relative_to(HERE.parent)}")
+        run_scores(args.delay, ids={item["id"] for item in items},
+                   answers=answers_path, out=scores_path)
+    answers = read_jsonl(answers_path)
+    scores = read_jsonl(scores_path)
+    current_scores = {i["id"]: scores[i["id"]] for i in items if i["id"] in scores
+                      and answers.get(i["id"], {}).get("kind") not in (None, "error")}
+    report = coverage(items, answers, scores)
+    table = summarize(current_scores) + "\n\nCoverage (measured/applicable; missing is not zero):\n\n" + coverage_table(report)
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    summary_path.write_text(table + "\n", encoding="utf-8")
+    print("\n" + table + f"\n\nsaved: {summary_path}")
 
 
 if __name__ == "__main__":

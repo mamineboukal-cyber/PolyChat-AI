@@ -14,8 +14,8 @@ export const FALLBACK_TEXTS = {
 // The texts the admin can edit (bot name, welcome message, error text). The page
 // never waits for them: it starts with FALLBACK_TEXTS and swaps in the server's
 // texts when (and if) they arrive.
-export default function useSettings() {
-  const [texts, setTexts] = useState(FALLBACK_TEXTS);
+export default function useSettings(strings = STRINGS) {
+  const [texts, setTexts] = useState({});
 
   useEffect(() => {
     let live = true;
@@ -31,5 +31,13 @@ export default function useSettings() {
     };
   }, []);
 
-  return texts;
+  const defaults = {welcome:"Hi! I'm Zelli, how can I help you today?",handoffNotice:STRINGS.handoffNotice,
+    errorText:"Sorry, something went wrong on our side. Please try again in a moment, or start a new chat.",
+    waitingNotice:STRINGS.waitingNotice};
+  const fallbacks={...FALLBACK_TEXTS,welcome:strings.greeting,handoffNotice:strings.handoffNotice,errorText:strings.errorText,waitingNotice:strings.waitingNotice};
+  const merged={...fallbacks,...texts};
+  if(strings.locale !== "en") for(const key of Object.keys(defaults)) {
+    if(texts[key] === defaults[key]) merged[key]=fallbacks[key];
+  }
+  return merged;
 }

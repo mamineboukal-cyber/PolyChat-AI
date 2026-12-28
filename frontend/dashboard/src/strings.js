@@ -389,6 +389,8 @@ const STRINGS = {
       store: "Given to the bot in its instructions for every question. One line each: line breaks are refused.",
     },
     labels: {
+      logo_url: "Logo URL",
+      primary_color: "Primary brand color",
       bot_name: "Bot name",
       welcome_message: "Welcome message",
       handoff_notice: "Handoff notice",
@@ -400,6 +402,8 @@ const STRINGS = {
       support_email: "Support email",
     },
     help: {
+      logo_url: "Optional HTTPS image URL. Leave blank to use the PolyChat icon.",
+      primary_color: "Six-digit hex color (e.g. #6934ce). Chat adjusts contrast for white text.",
       bot_name: "Chat page: the name in the header.",
       welcome_message: "Chat page: the first message a customer sees.",
       handoff_notice: "Chat page: the bot's reply when it cannot answer and hands the question over.",
@@ -414,6 +418,8 @@ const STRINGS = {
     rules: {
       single_line: "One line only",
       email: "An email address",
+      https_url: "HTTPS image URL",
+      hex_color: "Six-digit hex color",
     },
     // why the server refused one setting, by its reason code
     reasons: {
@@ -423,6 +429,8 @@ const STRINGS = {
       too_long: "This is longer than the limit.",
       control_characters: "This contains characters that are not allowed.",
       single_line: "This must be one line, without line breaks.",
+      invalid_url: "Enter a valid HTTPS URL without credentials.",
+      invalid_color: "Enter a six-digit hex color.",
       invalid_email: "This is not a valid email address, for example support@example.com.",
     },
     reasonUnknown: "This value was refused.",

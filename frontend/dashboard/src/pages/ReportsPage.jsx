@@ -7,6 +7,7 @@ import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
 import EmptyState from "../components/EmptyState";
+import SupportAnalytics from "../components/SupportAnalytics";
 import { formatRate } from "../components/WeekComparison";
 
 const T = STRINGS.reports;
@@ -41,6 +42,7 @@ export default function ReportsPage() {
     <>
       <PageTitle>{STRINGS.nav.reports}</PageTitle>
 
+      <SupportAnalytics />
       <section className="card weekly-reports" aria-labelledby="reports-title" aria-busy={request.loading}>
         <div className="card__head">
           <h2 className="card__title" id="reports-title">{T.listTitle}</h2>

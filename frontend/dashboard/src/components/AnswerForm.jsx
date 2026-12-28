@@ -5,6 +5,7 @@ import { answerInquiry } from "../api";
 import Badge from "./Badge";
 import ConfirmDialog from "./ConfirmDialog";
 import Notice from "./Notice";
+import TestAnswerLink, { inquiryTestQuestion } from "./TestAnswerLink";
 import { SavedAnswerCounter } from "./SavedAnswerDialogs";
 
 const T = STRINGS.inquiries;
@@ -107,6 +108,14 @@ export default function AnswerForm({ question, onDone }) {
           {result.saved_to_knowledge === true && <Notice kind="success">{T.answerSaved}</Notice>}
           {result.saved_to_knowledge !== true && result.save_skipped_reason && (
             <Notice kind="info">{T.answerNotSaved(result.save_skipped_reason)}</Notice>
+          )}
+          {(result.delivered > 0 || result.saved_to_knowledge === true) && (
+            <div className="actions-row">
+              <TestAnswerLink question={inquiryTestQuestion(question)} />
+              <span className="muted small">{result.saved_to_knowledge === true
+                ? "Check how the agent responds using the saved knowledge."
+                : "Test the current agent. This answer was not confirmed saved to its knowledge."}</span>
+            </div>
           )}
           <ul className="results">
             {result.results.map((r) => (

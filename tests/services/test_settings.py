@@ -21,7 +21,7 @@ client = TestClient(app)
 VERSIONS = Path(__file__).parents[2] / "migrations" / "versions"
 MIGRATION = VERSIONS / "0008_settings.py"
 # later revisions that add a settings row (each with its own DEFAULTS list)
-LATER_MIGRATIONS = [VERSIONS / "0013_conversation_mode.py"]
+LATER_MIGRATIONS = [VERSIONS / "0013_conversation_mode.py", VERSIONS / "0025_brand_settings.py"]
 # later revisions that change a default (each with its own UPDATED_DEFAULTS list)
 UPDATING_MIGRATIONS = [VERSIONS / "0018_store_about.py", VERSIONS / "0019_handoff_notice_text.py"]
 NEW_HOURS = "Every day from 07:15 to 23:45, Sunday included"
@@ -122,7 +122,7 @@ def test_0019_changes_the_handoff_notice_only_while_it_is_the_old_default(db, mi
 
 def test_the_key_set_and_the_kinds():
     assert UI_KEYS == ("bot_name", "welcome_message", "handoff_notice", "error_message",
-                       "waiting_human_notice")
+                       "waiting_human_notice", "logo_url", "primary_color")
     assert STORE_KEYS == ("store_name", "store_about", "support_hours", "support_email")
 
 
@@ -149,8 +149,10 @@ def test_public_settings_are_the_ui_texts_only(sdb):
     response = client.get("/settings")
 
     assert response.status_code == 200
-    assert response.json() == {k: SETTINGS[k].default for k in UI_KEYS}
+    assert response.json() == {k: SETTINGS[k].default for k in (*UI_KEYS, "store_name")}
     for key in STORE_KEYS:
+        if key == "store_name":
+            continue
         assert key not in response.text
         assert SETTINGS[key].default not in response.text
 
@@ -162,7 +164,7 @@ def test_public_settings_never_show_a_row_outside_the_ui_key_set(sdb):
 
     body = client.get("/settings").json()
 
-    assert set(body) == set(UI_KEYS)  # support_email is not a ui key in the code
+    assert set(body) == set(UI_KEYS) | {"store_name"}  # support_email is not a ui key in the code
     assert "s3cret" not in str(body)
 
 
@@ -376,7 +378,7 @@ def test_admin_settings_carry_max_length_and_rule_from_settings(sdb):
 
 
 def test_public_settings_do_not_gain_metadata(sdb):
-    assert set(client.get("/settings").json()) == set(UI_KEYS)
+    assert set(client.get("/settings").json()) == set(UI_KEYS) | {"store_name"}
 
 
 def test_a_refused_patch_lists_one_error_per_failing_key(sdb):

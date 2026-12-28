@@ -323,3 +323,26 @@ describe("settings", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });
+
+describe("merchant branding", () => {
+  it("previews safe logo and selected color, then saves explicitly", async () => {
+    const fields = [...SETTINGS,
+      {key:"logo_url",value:"",kind:"ui",max_length:2048,rule:"https_url",updated_at:AT},
+      {key:"primary_color",value:"#6934ce",kind:"ui",max_length:7,rule:"hex_color",updated_at:AT}
+    ];
+    const after=fields.map(s=>s.key==="logo_url"?{...s,value:"https://example.com/logo.png"}:s.key==="primary_color"?{...s,value:"#ffffff"}:s);
+    const s=server({[GET]:[json(200,{settings:fields})],[PATCH]:[json(200,{settings:after})]});
+    const {container}=renderRoute("/settings");
+    const logo=await screen.findByLabelText("Logo URL");
+    fireEvent.change(logo,{target:{value:"javascript:alert(1)"}});
+    expect(container.querySelector(".chat-mock__avatar")).toHaveAttribute("src","/brand/polychat-icon.svg");
+    fireEvent.change(logo,{target:{value:"https://example.com/logo.png"}});
+    fireEvent.change(screen.getByLabelText("Primary brand color"),{target:{value:"#ffffff"}});
+    expect(container.querySelector(".chat-mock__avatar")).toHaveAttribute("src","https://example.com/logo.png");
+    expect(container.querySelector(".chat-mock").style.getPropertyValue("--merchant-primary")).not.toEqual("#ffffff");
+    expect(s.count(PATCH)).toBe(0);
+    await userEvent.click(screen.getByRole("button",{name:"Save changes"}));
+    expect(await screen.findByText("Saved: Logo URL, Primary brand color.")).toBeInTheDocument();
+    expect(s.body(PATCH)).toEqual({logo_url:"https://example.com/logo.png",primary_color:"#ffffff"});
+  });
+});

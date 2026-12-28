@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router";
 import PageTitle from "../components/PageTitle";
 import { testAnswer } from "../playgroundApi";
 import "./PlaygroundPage.css";
@@ -7,16 +8,24 @@ const LABELS = { normal: "Answer preview", inquiry: "Inquiry preview", handoff: 
 const maxChars = 2000;
 
 export default function PlaygroundPage() {
-  const [question, setQuestion] = useState("");
+  const location = useLocation();
+  const question = typeof location.state?.question === "string" ? location.state.question.slice(0, maxChars) : "";
+  return <Playground key={location.key} initialQuestion={question} />;
+}
+
+function Playground({ initialQuestion }) {
+  const [question, setQuestion] = useState(initialQuestion);
   const [result, setResult] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
   const [submitted, setSubmitted] = useState("");
+  const [previous, setPrevious] = useState(null);
   async function run(event) {
     event.preventDefault();
     if (pending || !question.trim()) return;
     setPending(true);
+    setPrevious(result && result.kind !== "error" && submitted === question.trim() ? result : null);
     setResult(null);
     setError("");
     setCopyStatus("");
@@ -31,6 +40,7 @@ export default function PlaygroundPage() {
   }
   function clear() {
     setQuestion("");
+    setPrevious(null);
     setResult(null);
     setError("");
     setCopyStatus("");
@@ -82,6 +92,14 @@ export default function PlaygroundPage() {
                 <span role="status">{copyStatus}</span>
                 <button className="btn" type="button" onClick={copy}>Copy response</button>
               </div>
+              {previous && result.kind !== "error" && (
+                <details className="playground-source">
+                  <summary>Compare with previous test of this question</summary>
+                  <p className="muted">These are actual model runs, not a quality score. Differences may depend on the model and current knowledge.</p>
+                  <p><strong>{LABELS[previous.kind]}</strong> · {previous.latency_ms} ms · {previous.sources.length} retrieved sources</p>
+                  <p className="playground-reply">{previous.reply}</p>
+                </details>
+              )}
               <h3>Retrieved sources ({result.sources.length})</h3>
               {result.sources.length === 0 && <p className="muted">No retrieved sources were returned. The answer may use configured store facts.</p>}
               {result.sources.map((source, index) => (

@@ -8,6 +8,7 @@ import RequestStatus from "../components/RequestStatus";
 import EmptyState from "../components/EmptyState";
 import Badge from "../components/Badge";
 import InfoTip from "../components/InfoTip";
+import TestAnswerLink from "../components/TestAnswerLink";
 
 const T = STRINGS.gaps;
 const PERIODS = ["7", "30", "90"];
@@ -26,6 +27,8 @@ function Reasons({ reasons, counts }) {
 // to its conversation, and the inquiry to answer when there is one.
 function Gap({ gap }) {
   const more = gap.count - gap.questions.length;
+  const linked = gap.ledger_ids.length > 0;
+  const sample = gap.questions.find((q) => q.reasons.includes(linked ? "inquiry" : "thumbs_down")) ?? gap.questions[0];
   return (
     <li className="card gap">
       <div className="gap__head">
@@ -40,15 +43,25 @@ function Gap({ gap }) {
           {T.conversations(gap.conversations)}, <Timestamp iso={gap.last_asked_at} label={T.lastAsked} />
         </span>
       </div>
-      {gap.ledger_ids.length > 0 && (
-        <p className="gap__links">
-          {gap.ledger_ids.map((id) => (
-            <Link key={id} to={`/inquiries/${id}`}>{T.openInquiry}</Link>
-          ))}
-        </p>
-      )}
+      <div className="gap__links">
+        <strong>{linked ? "Next step: answer or review the linked inquiry." : "Next step: inspect the conversation."}</strong>
+      </div>
+      <div className="actions-row">
+        {linked ? (
+          <Link className="btn btn--primary btn--small" to={`/inquiries/${gap.ledger_ids[0]}`}>{T.openInquiry}</Link>
+        ) : sample && (
+          <Link className="btn btn--primary btn--small" to={`/conversations/${sample.conversation_id}`}>Inspect conversation</Link>
+        )}
+        <TestAnswerLink question={sample?.text ?? gap.topic} />
+      </div>
       <details className="gap__questions">
         <summary>{T.questions}</summary>
+        {gap.ledger_ids.length > 1 && (
+          <p className="gap__links">
+            Other linked inquiries:
+            {gap.ledger_ids.slice(1).map((id) => <Link key={id} to={`/inquiries/${id}`}>{T.openInquiry} #{id}</Link>)}
+          </p>
+        )}
         <ul className="gap__list">
           {gap.questions.map((q, index) => (
             <li key={`${q.conversation_id}-${q.message_id ?? index}`} className="gap__question">

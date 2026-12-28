@@ -6,6 +6,8 @@ import UploadBox from "../components/UploadBox";
 import DocumentsTable from "../components/DocumentsTable";
 import ConfirmDialog from "../components/ConfirmDialog";
 import Notice from "../components/Notice";
+import DocumentInspection from "../components/DocumentInspection";
+import "./DocumentsPage.css";
 
 const T = STRINGS.documents;
 
@@ -20,6 +22,9 @@ export default function DocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [uploading, setUploading] = useState(null); // file name while uploading
+  const [queue, setQueue] = useState([]);
+  const uploadLock = useRef(false);
+  const [inspecting, setInspecting] = useState(null);
   const [notice, setNotice] = useState(null); // {kind, text}: last upload or delete result
   const [pendingDelete, setPendingDelete] = useState(null); // the document in the dialog
   const [deleting, setDeleting] = useState(false);
@@ -44,19 +49,34 @@ export default function DocumentsPage() {
     load();
   }, [load]);
 
-  async function upload(file) {
-    setUploading(file.name);
+  async function upload(files) {
+    if (uploadLock.current || !files.length) return;
+    uploadLock.current = true;
+    const batch = files.length > 1;
+    setQueue(batch ? files.map(file => ({ name: file.name, status: "Queued" })) : []);
     setNotice(null);
     try {
-      const result = await uploadDocument(file);
-      setNotice(UPLOAD_NOTICE[result.status](result));
-    } catch (error) {
-      setNotice({ kind: "error", text: T.uploadError(file.name, error.message) });
+      for (let index = 0; index < files.length; index++) {
+        const file = files[index];
+        setUploading(file.name);
+        if (batch) setQueue(q => q.map((item, i) => i === index ? { ...item, status: "Uploading" } : item));
+        try {
+          const result = await uploadDocument(file);
+          const message = UPLOAD_NOTICE[result.status](result);
+          if (batch) setQueue(q => q.map((item, i) => i === index ? { ...item, status: result.status, message: message.text } : item));
+          else setNotice(message);
+        } catch (error) {
+          const ingested = error.message.includes("the document was ingested (");
+          const message = ingested ? `${file.name}: ${error.message}` : T.uploadError(file.name, error.message);
+          if (batch) setQueue(q => q.map((item, i) => i === index ? { ...item, status: ingested ? "Ingested; file save failed" : "Failed", message } : item));
+          else setNotice({ kind: "error", text: message });
+        }
+      }
     } finally {
       setUploading(null);
+      uploadLock.current = false;
+      load();
     }
-    // Also after an error: a failure late in ingestion can still have changed the document.
-    load();
   }
 
   async function confirmDelete() {
@@ -91,9 +111,10 @@ export default function DocumentsPage() {
 
         <UploadBox
           uploading={uploading}
-          onFile={upload}
-          onTooMany={() => setNotice({ kind: "error", text: T.oneFileOnly })}
+          onFiles={upload}
         />
+        <p className="muted small">Choose several PDFs to upload in order. A matching document name updates its content; the latest 20 prior revisions are retained.</p>
+        {queue.length > 0 && <div className="document-queue" aria-live="polite"><strong>Upload progress: {queue.filter(item => !["Queued", "Uploading"].includes(item.status)).length} / {queue.length} finished</strong><ul>{queue.map((item, index) => <li key={index}><span>{item.name}: {item.status}</span>{item.message && <small>{item.message}</small>}</li>)}</ul></div>}
         {notice && (
           <Notice kind={notice.kind} onDismiss={() => setNotice(null)}>
             {notice.text}
@@ -108,10 +129,11 @@ export default function DocumentsPage() {
           </Notice>
         )}
         {documents && (
-          <DocumentsTable documents={documents} onDelete={setPendingDelete} disabled={uploading !== null} />
+          <DocumentsTable documents={documents} onDelete={setPendingDelete} onInspect={setInspecting} disabled={uploading !== null} />
         )}
       </section>
 
+      {inspecting && <DocumentInspection key={inspecting.id} document={inspecting} onClose={() => setInspecting(null)} onRestored={load} />}
       {pendingDelete && (
         <ConfirmDialog
           title={T.confirmTitle}
@@ -122,7 +144,7 @@ export default function DocumentsPage() {
           onCancel={cancelDelete}
         >
           <p>{T.confirmText(pendingDelete.name)}</p>
-          <p className="muted">{T.confirmKeepsFile}</p>
+          <p className="muted">{T.confirmKeepsFile} Its version history is also deleted. A bundled seed document may reappear at the next startup.</p>
           {deleteError && <Notice kind="error">{deleteError}</Notice>}
         </ConfirmDialog>
       )}
