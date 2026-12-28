@@ -1,0 +1,12 @@
+.orders-page { display:grid; gap:var(--space-4); min-width:0; }
+.orders-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-3); }
+.orders-header p,.orders-token p,.orders-list p {color:var(--c-text-2);}
+.orders-token {display:grid;gap:var(--space-3);border-color:var(--c-accent-border);}
+.orders-token code {display:block;user-select:all;overflow-wrap:anywhere;padding:var(--space-3);background:var(--c-surface-2);border-radius:var(--radius-md);}
+.orders-actions {display:flex;flex-wrap:wrap;gap:var(--space-2);}
+.orders-table-wrap {overflow-x:auto;}
+.orders-reference {font-weight:600;font-variant-numeric:tabular-nums;}
+.orders-badge {display:inline-block;border-radius:999px;padding:3px 10px;font-size:var(--fs-sm);background:var(--c-accent-bg);color:var(--c-accent-fg);white-space:nowrap;}
+.orders-badge[data-status="delivered"] {background:var(--c-success-bg);color:var(--c-success-fg);}
+.orders-badge[data-status="cancelled"] {background:var(--c-danger-bg);color:var(--c-danger-fg);}
+.orders-page select {padding:7px 10px;border:1px solid var(--c-border-strong);border-radius:var(--radius-md);background:var(--c-surface);color:var(--c-text);font:inherit;}

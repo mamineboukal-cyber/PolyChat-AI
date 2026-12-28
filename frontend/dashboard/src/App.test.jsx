@@ -14,10 +14,10 @@ function nav() {
 }
 
 describe("App shell", () => {
-  it("lists the seven sections in order", () => {
+  it("lists the merchant workflow sections in order", () => {
     renderAt("/");
     const links = nav().getAllByRole("link").map((a) => a.textContent);
-    expect(links).toEqual(["Home", "Reports", "Conversations", "Inquiries", "Documents", "Knowledge gaps", "Settings"]);
+    expect(links).toEqual(["Home", "Reports", "Onboarding", "Conversations", "Inquiries", "Orders", "Catalog", "Documents", "Knowledge gaps", "AI Playground", "Settings"]);
   });
 
   it("highlights only the current section", () => {

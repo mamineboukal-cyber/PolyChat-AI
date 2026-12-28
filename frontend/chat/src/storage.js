@@ -89,7 +89,7 @@ export function loadChat() {
 
 export function saveChat({ sessionId, cursor = null, messages }) {
   try {
-    store().setItem(KEY, JSON.stringify({ sessionId, cursor, messages }));
+    store().setItem(KEY, JSON.stringify({ sessionId, cursor, messages: messages.map(({products, ...m}) => m) }));
   } catch {
     // nothing to do: the chat still works, it just won't survive a reload
   }

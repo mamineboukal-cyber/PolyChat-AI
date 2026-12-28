@@ -14,6 +14,8 @@ TABLES = {
     "messages",
     "documents",
     "products",
+    "catalog_state",
+    "merchant_orders",
     "document_chunks",
     "unanswered_questions",
     "visitors",

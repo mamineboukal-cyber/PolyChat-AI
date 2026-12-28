@@ -19,6 +19,12 @@ const MODES = ["bot", "waiting_human", "human"];
 const REPLY_KINDS = ["normal", "inquiry", "handoff", "error"];
 const RATINGS = ["up", "down"];
 
+function cardsOf(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter(p => typeof p?.sku === "string" && typeof p.name === "string" &&
+    Number.isFinite(p.price_mad) && p.price_mad >= 0 && Number.isInteger(p.stock) && p.stock >= 0).slice(0, 3);
+}
+
 function ratingOf(value) {
   return RATINGS.includes(value) ? value : null;
 }
@@ -75,6 +81,7 @@ export async function sendMessage(message, sessionId, visitorId = null) {
     mode: modeOf(data.mode),
     // true: the bot stayed silent and `reply` is only the waiting notice
     botSilent: data.bot_silent === true,
+    ...(data.reply_kind === "normal" && cardsOf(data.products).length ? { products: cardsOf(data.products) } : {}),
   };
 }
 
@@ -123,6 +130,7 @@ export async function fetchNewMessages(sessionId, visitorId, after) {
       replyKind: REPLY_KINDS.includes(m.reply_kind) ? m.reply_kind : "normal",
       byAdmin: m.by_admin === true,
       rating: ratingOf(m.rating),
+      ...(m.reply_kind === "normal" && !m.by_admin && cardsOf(m.products).length ? { products: cardsOf(m.products) } : {}),
     }));
   return { messages, hasMore: data.has_more === true, mode: modeOf(data.mode) };
 }
@@ -140,4 +148,11 @@ export async function rateMessage(sessionId, visitorId, messageId, rating) {
   );
   if (data?.rating !== null && !RATINGS.includes(data?.rating)) throw new ChatError("Unexpected response");
   return data.rating;
+}
+
+export async function trackOrder(token) {
+  return getJson("/orders/track", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    cache: "no-store", body: JSON.stringify({token}),
+  });
 }

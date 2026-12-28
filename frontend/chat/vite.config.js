@@ -78,6 +78,7 @@ export default defineConfig({
       "/chat": API,
       "/settings": API,
       "/health": API,
+      "/orders/track": API,
     },
   },
   test: {

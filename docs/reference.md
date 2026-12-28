@@ -432,6 +432,17 @@ icons and input borders, on the background each is used on. Check again after ch
 one; `--c-text-3` is the lightest grey that still passes on the page background.
 
 
+## Merchant workflows
+
+Catalog startup uses `python -m app.services.catalog --seed-if-uninitialized`; the explicit CLI without the flag replaces the catalog, so use it only for intentional replacement. The singleton catalog state makes restart preservation and the CSV preview revision atomic. The manager accepts optional HTTPS product and image URLs (not fetched by the backend).
+
+- `GET /admin/catalog?search=&category=&stock=`: catalog and categories.
+- `POST /admin/catalog`, `PUT /admin/catalog/{sku}`, `DELETE /admin/catalog/{sku}`: explicit authenticated catalog writes.
+- `POST /admin/catalog/import/preview` with `{csv}`, then `POST /admin/catalog/import/confirm` with `{csv, token}`: validated, revision-bound upsert. Unlisted products remain; absent optional columns preserve existing values.
+- `POST /admin/playground` with `{question}`: isolated read-only model run, returns reply, outcome, latency and admin-visible masked sources. No real conversation/inquiry is written.
+- `GET /admin/orders`, `POST /admin/orders` with `{status}`, `PATCH /admin/orders/{id}` with `{status}`: merchant-maintained status. Creation returns a random bearer token once; only its hash is stored. The public `POST /orders/track` accepts `{token}`, is rate-limited and returns minimal status only. No customer PII or carrier API is stored or queried. Treat tokens as secrets and send them privately, not via the LLM.
+- The optional normal-reply `products` field contains current related catalog metadata for up to three products actually retrieved by the agent. The public chat endpoint never exposes the raw internal sources, and the visitor-specific message endpoint only returns the owning conversation's cards.
+
 ## Admin routes (`/admin/...`)
 
 `POST /admin/login` (a form with `username` and `password`) returns

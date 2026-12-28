@@ -10,7 +10,7 @@ describe("API_PORT", () => {
   it.each([["", "8000"], ["8123", "8123"]])("API_PORT=%j forwards the API routes to %s", async (value, port) => {
     vi.stubEnv("API_PORT", value);
     const { default: config } = await import("../vite.config.js");
-    for (const route of ["/chat", "/settings", "/health"]) {
+    for (const route of ["/chat", "/settings", "/health", "/orders/track"]) {
       expect(config.server.proxy[route]).toBe(`http://127.0.0.1:${port}`);
     }
   });

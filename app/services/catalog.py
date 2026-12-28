@@ -2,18 +2,21 @@
 
 The bot reads it with the lookup_products tool (app/agent/tools.py), so an exact fact
 like a price comes from a row, not from a text chunk found by similarity.
-data/catalog/products.csv is the source of truth; load it with:
+The merchant-managed database is authoritative after bootstrap. For an explicit CSV replacement, run:
 
     python -m app.services.catalog data/catalog/products.csv
 
-Loading upserts by sku and deletes the products that are no longer in the file.
+Explicit loading upserts by SKU and deletes products not in the file. Startup uses
+--seed-if-uninitialized to preserve merchant edits, including an intentionally empty catalog.
 """
+import argparse
 import csv
 import logging
 import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from app.core.db import connect
 
@@ -21,6 +24,7 @@ log = logging.getLogger(__name__)
 
 COLUMNS = ("sku", "name", "category", "price_mad", "stock", "color", "warranty_months",
            "description")
+URL_COLUMNS = ("image_url", "product_url")
 NUMBER_COLUMNS = ("price_mad", "stock", "warranty_months")
 MAX_RESULTS = 5
 # words that never identify a product
@@ -56,6 +60,8 @@ class Product:
     color: str
     warranty_months: int
     description: str = ""
+    image_url: str | None = None
+    product_url: str | None = None
 
     def text(self):
         """The product as the bot reads it: one fact per line."""
@@ -65,7 +71,8 @@ class Product:
             f"Category: {self.category}",
             f"Price: {self.price_mad} MAD",
             f"Stock: {stock}",
-            f"Color: {self.color} (the only color)",
+            (f"Colors: {self.color}" if re.search(r"[,;/|]", self.color) else
+             f"Color: {self.color} (the only color)"),
             f"Warranty: {self.warranty_months} months",
         ]
         if self.description:
@@ -94,42 +101,92 @@ def read_csv(path):
             if values["sku"] in seen:
                 raise CatalogError(f"{path}:{line}: sku {values['sku']} appears twice")
             seen.add(values["sku"])
+            for key in URL_COLUMNS:
+                values[key] = checked_url(row.get(key))
             products.append(Product(**values))
     return products
 
 
-def load(products):
-    """Make the products table equal to `products`, in one transaction.
-    Returns (upserted, deleted)."""
+def checked_url(raw):
+    """Merchant-provided HTTPS URLs are never fetched server-side."""
+    if raw is None or raw == "":
+        return None
+    if not isinstance(raw, str) or len(raw) > 2048 or any(c.isspace() or ord(c) < 32 or c == "\\" for c in raw):
+        raise CatalogError("URL must be a valid HTTPS URL")
+    try:
+        parsed = urlsplit(raw)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username is not None or parsed.password is not None:
+            raise ValueError()
+        _ = parsed.port
+    except ValueError:
+        raise CatalogError("URL must be a valid HTTPS URL") from None
+    return raw
+
+
+def lock_catalog(conn):
+    return conn.execute("SELECT initialized, revision FROM catalog_state WHERE singleton = true FOR UPDATE").fetchone()
+
+
+def mark_changed(conn):
+    conn.execute("UPDATE catalog_state SET initialized=true, revision=revision+1 WHERE singleton=true")
+
+
+def upsert(conn, p):
+    fields = COLUMNS + URL_COLUMNS
+    updates = ", ".join(f"{key}=EXCLUDED.{key}" for key in fields[1:])
+    conn.execute(
+        f"INSERT INTO products ({', '.join(fields)}) VALUES ({', '.join(['%s'] * len(fields))}) "
+        f"ON CONFLICT (sku) DO UPDATE SET {updates}, updated_at=now() "
+        f"WHERE ({', '.join('products.' + k for k in fields[1:])}) IS DISTINCT FROM "
+        f"({', '.join('EXCLUDED.' + k for k in fields[1:])})",
+        tuple(getattr(p, key) for key in fields),
+    )
+
+
+def load(products, *, seed_if_uninitialized=False):
+    """Explicit CLI load retains replacement semantics; startup only seeds once."""
+    products = list(products)
     with connect() as conn, conn.transaction():
+        initialized, _ = lock_catalog(conn)
+        if seed_if_uninitialized and initialized:
+            return 0, 0
         for p in products:
-            conn.execute(
-                "INSERT INTO products (sku, name, category, price_mad, stock, color, "
-                "warranty_months, description) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (sku) DO UPDATE SET name = EXCLUDED.name, "
-                "category = EXCLUDED.category, price_mad = EXCLUDED.price_mad, "
-                "stock = EXCLUDED.stock, color = EXCLUDED.color, "
-                "warranty_months = EXCLUDED.warranty_months, "
-                "description = EXCLUDED.description, updated_at = now() "
-                "WHERE (products.name, products.category, products.price_mad, products.stock, "
-                "products.color, products.warranty_months, products.description) IS DISTINCT "
-                "FROM (EXCLUDED.name, EXCLUDED.category, EXCLUDED.price_mad, EXCLUDED.stock, "
-                "EXCLUDED.color, EXCLUDED.warranty_months, EXCLUDED.description)",
-                (p.sku, p.name, p.category, p.price_mad, p.stock, p.color,
-                 p.warranty_months, p.description),
-            )
+            upsert(conn, p)
         deleted = conn.execute(
             "DELETE FROM products WHERE NOT (sku = ANY(%s))", ([p.sku for p in products],)
         ).rowcount
+        mark_changed(conn)
     return len(products), deleted
 
 
 def all_products():
     with connect() as conn:
         rows = conn.execute(
-            f"SELECT {', '.join(COLUMNS)} FROM products ORDER BY category, name"
+            f"SELECT {', '.join(COLUMNS + URL_COLUMNS)} FROM products ORDER BY category, name"
         ).fetchall()
     return [Product(*row) for row in rows]
+
+
+def get_display_products(skus):
+    """Public structured facts for known, explicitly selected SKUs only."""
+    keys = list(dict.fromkeys(s for s in skus if isinstance(s, str)))
+    if not keys:
+        return []
+    fields = ("sku", "name", "price_mad", "stock", "category", "image_url", "product_url")
+    with connect() as conn:
+        rows = conn.execute(
+            f"SELECT {', '.join(fields)} FROM products WHERE sku=ANY(%s)", (keys,)
+        ).fetchall()
+    by_sku = {}
+    for row in rows:
+        product = dict(zip(fields, row, strict=True))
+        for key in URL_COLUMNS:
+            try:
+                product[key] = checked_url(product[key])
+            except CatalogError:
+                product[key] = None
+        by_sku[product["sku"]] = product
+    return [by_sku[key] for key in keys if key in by_sku]
 
 
 def categories(products=None):
@@ -227,8 +284,12 @@ def lookup_results(query):
 
 def main(argv):
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    path = Path(argv[1] if len(argv) > 1 else "data/catalog/products.csv")
-    upserted, deleted = load(read_csv(path))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("path", nargs="?", default="data/catalog/products.csv")
+    parser.add_argument("--seed-if-uninitialized", action="store_true")
+    args = parser.parse_args(argv[1:])
+    path = Path(args.path)
+    upserted, deleted = load(read_csv(path), seed_if_uninitialized=args.seed_if_uninitialized)
     log.info("catalog: %s products loaded from %s, %s removed", upserted, path, deleted)
 
 

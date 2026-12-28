@@ -190,7 +190,8 @@ examples. Tool-calling quality differs by model: re-run [RAGAS](#ragas) after sw
 - Admin dashboard: http://localhost:8081 (sign in with `ADMIN_USERNAME` / `ADMIN_PASSWORD`)
 - API: http://127.0.0.1:8000/docs
 
-On start the API applies the migrations, loads `data/catalog/products.csv` and indexes
+On start the API applies the migrations, seeds `data/catalog/products.csv` only if the catalog
+has never been initialized (merchant edits survive later restarts), and indexes
 the knowledge base: `data/knowledge_base` is the seed knowledge base, and every start
 ingests it (files that did not change are skipped). The first start also downloads the
 embedding model, once, into a volume, so it takes a few minutes before the API answers.
@@ -220,7 +221,7 @@ variable that is already in the environment wins over the file.
 Useful commands:
 
 ```bash
-python -m app.services.catalog              # reload the products from data/catalog/products.csv
+python -m app.services.catalog              # explicit full replacement from CSV; overwrites merchant edits
 python -m app.ingestion.ingest_folder data/knowledge_base --keep   # load the seed knowledge base
 python -m app.ingestion.ingest refresh      # re-chunk and re-embed what changed
 python -m app.retrieval.embeddings          # re-embed after changing EMBEDDING_MODEL
@@ -271,6 +272,16 @@ to know:
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY` | off | tracing (keeps customers' messages) |
 
 The full list is in `.env.example`.
+
+## Merchant workflows
+
+- **Onboarding**: set store facts, review catalog and knowledge readiness, test the agent, then copy a widget installation snippet using the actual public chat origin. The final acknowledgments are local checklists, not proof of deployment.
+- **Catalog manager**: create, edit, delete, filter and search products. Preview a validated CSV import before confirming it; import is an atomic upsert by SKU, never replaces unlisted products. Optional HTTPS product and image URLs are merchant supplied. The live catalog is authoritative, and startup only seeds it once. To intentionally replace the catalog use the existing CLI command above.
+- **AI Playground**: an authenticated standalone test invokes the configured agent against current store data, showing the answer, route, elapsed time and retrieved sources. It does not create a customer conversation, inquiry, or human handoff. Requires a configured model provider.
+- **Product cards**: normal chat replies can show up to three related current-catalog products based on actual product retrieval provenance, not invented LLM prices or URLs. Old chat views rehydrate authorized source-based cards; stock can change.
+- **Orders**: the merchant manually creates an order tracking entry, keeps its status current, and shares the one-time-displayed bearer token privately with the customer. The token is hashed at rest. The customer enters it in the tracking form, separate from the chatbot, and sees only the minimal status. There is no carrier sync or automatic order lookup in this release.
+
+All four merchant workflows are available in the dashboard; product cards and the private tracking form are also available in the customer widget. A single installation remains a single merchant. Multi-tenant isolation and third-party store/carrier integrations are future work.
 
 ## Embed the widget
 
