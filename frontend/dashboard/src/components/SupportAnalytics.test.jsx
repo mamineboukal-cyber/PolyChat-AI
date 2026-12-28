@@ -51,3 +51,15 @@ it("shows errors and retries without changing existing weekly reports",async()=>
   await userEvent.click(screen.getByRole("button",{name:"Retry analytics"}));
   expect(await screen.findByText("60%")).toBeVisible();
 });
+
+it("keeps metric definitions available without crowding the dashboard",async()=>{
+  api.fetchAnalytics.mockResolvedValue(data);
+  render(<SupportAnalytics/>);
+  await userEvent.click(screen.getByRole("button",{name:"Explore analytics"}));
+  await screen.findByText("60%");
+  const explanation=screen.getByText(/This does not prove resolution/);
+  const details=explanation.closest("details");
+  expect(details).not.toHaveAttribute("open");
+  await userEvent.click(screen.getByText("How metrics are calculated"));
+  expect(details).toHaveAttribute("open");
+});

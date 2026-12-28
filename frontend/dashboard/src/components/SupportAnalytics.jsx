@@ -54,35 +54,31 @@ function AnalyticsBody() {
     {data && <>
       <p className="support-period muted">{timestamp(data.start)} – {timestamp(data.stop)} UTC · rolling period</p>
       <div className="support-metrics">
-        <Metric title="Conversation containment (proxy)" value={formatPercent(c.rate)}>
-          <p>{formatCount(c.contained)} of {formatCount(c.eligible)} customer-active conversations.</p>
+        <Metric title="Bot containment (proxy)" value={formatPercent(c.rate)}>
+          <p>{formatCount(c.contained)} / {formatCount(c.eligible)} conversations</p>
           <Breakdown label={`${c.contained} contained, ${c.escalated} escalated, ${c.unclassified} unclassified`} total={c.eligible}
             parts={[{name:"contained",count:c.contained,tone:"success"},{name:"escalated",count:c.escalated,tone:"alert"},{name:"unclassified",count:c.unclassified,tone:"neutral"}]}/>
-          <p className="support-definition">Contained: normal bot reply in the range, no recorded human reply, handoff or inquiry through range end, and no bot error in range. This does not prove a resolution.</p>
         </Metric>
-        <Metric title="Customer satisfaction (CSAT)" value={formatPercent(s.rate)}>
-          <p>{formatCount(s.positive)} positive of {formatCount(s.total)} recorded ratings.</p>
+        <Metric title="Customer satisfaction" value={formatPercent(s.rate)}>
+          <p>{formatCount(s.positive)} / {formatCount(s.total)} positive ratings</p>
           <Breakdown label={`${s.positive} positive and ${s.negative} negative ratings`} total={s.total}
             parts={[{name:"positive",count:s.positive,tone:"success"},{name:"negative",count:s.negative,tone:"alert"}]}/>
-          <p className="support-definition">Current thumbs-up share among bot replies last rated in the range. Unrated replies are excluded.</p>
         </Metric>
-        <Metric title="First human reply (median)" value={duration(f.median_seconds)}>
-          <p>Mean: {duration(f.mean_seconds,"—")} · {formatCount(f.responded)} of {formatCount(f.handoffs)} handed-off conversations replied to.</p>
-          <p>{formatCount(f.unanswered)} without human reply by range end.</p>
-          <p className="support-definition">Elapsed time from first recorded bot handoff in the range to its next team reply (same conversation). Only answered handoffs contribute to durations.</p>
+        <Metric title="First human reply" value={duration(f.median_seconds)}>
+          <p>Median · {formatCount(f.responded)} / {formatCount(f.handoffs)} replied</p>
+          <p className="support-secondary">{formatCount(f.unanswered)} awaiting reply</p>
         </Metric>
-        <Metric title="Resolution time (median)" value={duration(r.median_seconds)}>
-          <p>Mean: {duration(r.mean_seconds,"—")} · {formatCount(r.resolved)} explicitly resolved tickets.</p>
-          <p className="support-definition">Elapsed wall time from conversation creation to recorded resolution timestamp in range. Only currently resolved tickets count; reopened or unmarked tickets are excluded.</p>
+        <Metric title="Resolution time" value={duration(r.median_seconds)}>
+          <p>Median · {formatCount(r.resolved)} resolved tickets</p>
         </Metric>
       </div>
-      <p className="muted support-errors">{formatCount(data.error_conversations)} customer-active conversation(s) recorded a bot error in this range.</p>
+      <p className="support-errors"><span className="support-dot" data-tone="alert"/>{formatCount(data.error_conversations)} conversations with bot errors</p>
       <section className="support-themes">
         <h3>Most frequent unresolved knowledge gaps</h3>
-        <p className="muted">Current unresolved inquiries and thumbs-down questions in the range, using existing knowledge-gap rules. Grouped by normalized exact text; paraphrases may be separate. Handoff-only questions are excluded.</p>
+        
         {data.failed_themes.truncated && <p className="notice notice--info">Sample of the newest available gaps (retrieval limit reached).</p>}
         {data.failed_themes.themes.length===0 ? <p>No unresolved knowledge gaps in this range.</p> : <>
-          <p className="muted">{formatCount(data.failed_themes.total)} gap questions in source set · up to 5 largest groups.</p>
+          <p className="muted">{formatCount(data.failed_themes.total)} unresolved questions</p>
           <div className="support-table-wrap"><table className="table" aria-label="Most frequent unresolved knowledge gaps">
             <thead><tr><th>Theme</th><th>Questions</th><th>Conversations</th><th>Inquiries / negative ratings</th></tr></thead>
             <tbody>{data.failed_themes.themes.map((theme,i)=><tr key={theme.topic+i}>
@@ -93,6 +89,16 @@ function AnalyticsBody() {
           </table></div>
         </>}
       </section>
+      <details className="support-methodology">
+        <summary>How metrics are calculated</summary>
+        <dl>
+          <dt>Bot containment (proxy)</dt><dd>Normal bot reply in the range; no recorded human reply, handoff or inquiry through range end, and no bot error in range. This does not prove resolution.</dd>
+          <dt>Customer satisfaction</dt><dd>Thumbs-up share of bot replies last rated in the range; unrated replies are excluded.</dd>
+          <dt>First human reply</dt><dd>First recorded handoff to the next team reply in the same conversation. Only answered handoffs count toward durations. Mean: {duration(f.mean_seconds,"—")}.</dd>
+          <dt>Resolution time</dt><dd>Conversation creation to explicit resolution in the range. Currently resolved tickets only; reopened or unmarked tickets are excluded. Mean: {duration(r.mean_seconds,"—")}.</dd>
+          <dt>Knowledge gaps</dt><dd>Unresolved inquiries and negatively rated questions, grouped by normalized exact text. Paraphrases may be separate; handoff-only questions are excluded. Shows up to five groups.</dd>
+        </dl>
+      </details>
     </>}
   </>;
 }
@@ -102,7 +108,7 @@ export default function SupportAnalytics() {
   return <section className="card support-analytics" aria-labelledby="support-analytics-title">
     <div className="card__head support-heading">
       <div><h2 id="support-analytics-title" className="card__title">Support analytics</h2>
-        <p className="muted">Explore current containment, response time, resolution, satisfaction and knowledge gaps.</p></div>
+        </div>
       <button type="button" className="btn btn--primary" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>
         {open?"Close analytics":"Explore analytics"}
       </button>
