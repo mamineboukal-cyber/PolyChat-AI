@@ -5,6 +5,7 @@ import useSettings from "./useSettings";
 import { isEmbedded, notifyParent } from "./embed";
 import ChatCard from "./components/ChatCard";
 import Icon from "../../shared/Icon";
+import ThemeToggle from "../../shared/ThemeToggle";
 import "./styles/app.css";
 
 export default function App() {
@@ -34,9 +35,12 @@ export default function App() {
       {!embedded && (
         <header className="topbar">
           <h1><img src="/brand/polychat-logo.svg" alt={STRINGS.title} /></h1>
-          <button className="new-chat-button" onClick={chat.newChat}>
-            <Icon name="plus" /> {STRINGS.newChat}
-          </button>
+          <div className="topbar-actions">
+            <ThemeToggle />
+            <button className="new-chat-button" onClick={chat.newChat}>
+              <Icon name="plus" /> {STRINGS.newChat}
+            </button>
+          </div>
         </header>
       )}
       <main className="workspace">{card}</main>

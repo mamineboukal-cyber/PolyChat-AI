@@ -1,6 +1,7 @@
 import { createContext } from "react";
 import STRINGS from "../strings";
 import Icon from "./Icon";
+import ThemeToggle from "../../../shared/ThemeToggle";
 
 // Where PageTitle puts the page's <h1>: a slot on the left of the top bar.
 export const TitleSlot = createContext(null);
@@ -19,6 +20,7 @@ export default function TopBar({ slotRef, menuOpen = false, onMenu }) {
         <Icon name="menu" size={18} />
       </button>
       <div className="topbar__title" ref={slotRef} />
+      <ThemeToggle />
 
     </header>
   );

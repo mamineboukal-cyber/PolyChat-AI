@@ -419,6 +419,8 @@ through `frontend/dashboard/src/api.js`.
 
 Both Vite apps serve the same logos and design tokens from `frontend/shared/public/brand/`. Build each Dockerfile with `frontend/` as its context.
 
+Both the customer chat (including the embedded widget) and the admin sign-in/dashboard expose a light/dark toggle. The shared `ThemeToggle` follows the device preference until the user explicitly chooses a mode. It saves the choice in localStorage per origin and still toggles when storage is unavailable. The dark palette uses `data-theme="dark"` on the document root, with a brighter link/focus colour separate from primary button backgrounds.
+
 Dashboard variables in `frontend/dashboard/src/styles.css` include
 `--c-navy-900` (sidebar), `--c-blue-600` (the accent: primary buttons, the active
 section, focus rings, chart bars), `--c-page` (page background), `--c-text` /

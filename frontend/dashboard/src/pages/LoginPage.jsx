@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import STRINGS from "../strings";
 import { login } from "../api";
+import ThemeToggle from "../../../shared/ThemeToggle";
 
 const T = STRINGS.login;
 
@@ -30,7 +31,10 @@ export default function LoginPage({ onSignedIn, notice = null }) {
   return (
     <main className="login" dir={STRINGS.dir} lang={STRINGS.locale}>
       <form className="card login__card" onSubmit={submit}>
-        <h1 className="login__title"><img src="/brand/polychat-logo.svg" width="180" alt={STRINGS.appName} /> {STRINGS.appSubtitle}</h1>
+        <div className="login__heading">
+          <h1 className="login__title"><img src="/brand/polychat-logo.svg" width="180" alt={STRINGS.appName} /> {STRINGS.appSubtitle}</h1>
+          <ThemeToggle />
+        </div>
         <p className="muted">{T.intro}</p>
         {notice && !error && <p className="notice notice--info">{notice}</p>}
         {error && <p className="notice notice--error" role="alert">{error}</p>}

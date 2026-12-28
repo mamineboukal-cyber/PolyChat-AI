@@ -60,7 +60,7 @@
   font-weight: 500;
   border-radius: var(--control-radius);
   background: var(--selection);
-  color: var(--primary-hover);
+  color: var(--primary-text);
   transition: background-color var(--feedback), color var(--feedback);
 }
 .home-queue:first-child .home-button, .home-queue:is(:hover,:focus-visible) .home-button {
@@ -95,14 +95,14 @@
 .home-chart li { display: flex; flex-direction: column; justify-content: end; align-items: center; min-height: 156px; }
 .home-chart svg { width: min(52%, 40px); color: #c7bbdf; margin-top: 4px; }
 .home-chart time { text-align: center; width: 100%; padding-top: 8px; border-top: 1px solid var(--divider); color: var(--caption); }
-.home-chart li[aria-current] :is(strong, time, svg) { color: var(--primary); font-weight: 600; }
+.home-chart li[aria-current] :is(strong, time, svg) { color: var(--primary-display); font-weight: 600; }
 .support-home .home-rating { flex: 1; gap: 12px; }
 .home-rating .stat__value { margin-top: 12px; font-size: 2.25rem; }
 .home-rating :is(svg, .stat__value) { color: var(--positive); }
 .home-meter { background: #dcdce4; border-radius: 4px; overflow: hidden; }
 .home-meter span { display: block; height: 12px; background: var(--positive); }
 .home-resources { align-items: start; }
-.home-resources .quick__link { color: var(--primary-hover); }
+.home-resources .quick__link { color: var(--primary-text); }
 .home-resources .card { padding: 20px; }
 @container (max-width: 940px) {
   .home-metrics { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); row-gap: 16px; }
@@ -135,3 +135,12 @@
   .home-activity, .support-home .home-rating, .home-resources .card { padding: 16px; }
   .home-chart { font-size: .75rem; }
 }
+
+:root[data-theme="dark"] .support-home {
+  --waiting: #f4bd75;
+  --positive: #65d6bd;
+  --error: #ff9ea3;
+}
+:root[data-theme="dark"] .home-chart svg { color: #8069ab; }
+:root[data-theme="dark"] .home-chart li[aria-current] svg { color: var(--primary-display); }
+:root[data-theme="dark"] .home-meter { background: var(--divider); }

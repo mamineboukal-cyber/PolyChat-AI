@@ -1,5 +1,6 @@
 import { useRef, useSyncExternalStore } from "react";
 import Icon from "../../../shared/Icon";
+import ThemeToggle from "../../../shared/ThemeToggle";
 import STRINGS from "../strings";
 import MessageList from "./MessageList";
 import ModeBanner from "./ModeBanner";
@@ -42,6 +43,7 @@ export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRe
         )}
         {onClose && (
           <>
+            <ThemeToggle />
             <button className="new-chat-button" onClick={onNewChat} aria-label={STRINGS.newChat} title={STRINGS.newChat}>
               <Icon name="plus" />
             </button>
